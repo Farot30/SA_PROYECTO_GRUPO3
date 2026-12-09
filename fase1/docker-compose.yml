@@ -132,6 +132,37 @@ services:
     networks:
       - ticketera-net
 
+
+  avro-init:
+    image: alpine:3.20
+    container_name: ticketera-avro-init
+    depends_on:
+      schema-registry:
+        condition: service_healthy
+    volumes:
+      - ./contratos/avro:/avro:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        apk add --no-cache curl jq > /dev/null
+        echo "===> Registrando esquemas Avro en Schema Registry..."
+        for file in /avro/*.avsc; do
+          name=$$(basename "$$file" .avsc)
+          subject="$$name-value"
+          echo "  - $$subject"
+          escaped=$$(jq -Rs . < "$$file")
+          payload="{\"schema\":$$escaped}"
+          curl -sf -X POST \
+            -H "Content-Type: application/vnd.schemaregistry.v1+json" \
+            --data "$$payload" \
+            "http://schema-registry:8081/subjects/$$subject/versions" > /dev/null
+        done
+        echo "===> Esquemas registrados:"
+        curl -s http://schema-registry:8081/subjects
+    restart: "no"
+    networks:
+      - ticketera-net
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
     container_name: ticketera-keycloak
