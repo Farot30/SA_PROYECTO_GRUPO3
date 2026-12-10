@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+package ticketera.v1;
+
+option go_package = "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/gen/ticketera/v1;ticketerav1";
+
+// TicketeraService expone los contratos gRPC del monolito modular
+// para la variante de Estadio con Asientos Numerados.
+service TicketeraService {
+  rpc ListarEventos(ListarEventosRequest) returns (ListarEventosResponse);
+  rpc ObtenerDisponibilidad(ObtenerDisponibilidadRequest) returns (ObtenerDisponibilidadResponse);
+  rpc ReservarAsiento(ReservarAsientoRequest) returns (ReservarAsientoResponse);
+  rpc CrearOrden(CrearOrdenRequest) returns (CrearOrdenResponse);
+  rpc ConsultarOrden(ConsultarOrdenRequest) returns (ConsultarOrdenResponse);
+}
+
+message Zona {
+  string zona_id = 1;
+  string nombre = 2;
+  double precio = 3;
+}
+
+message Evento {
+  string evento_id = 1;
+  string nombre = 2;
+  string lugar = 3;
+  string fecha_iso = 4;
+  repeated Zona zonas = 5;
+}
+
+message ListarEventosRequest {}
+
+message ListarEventosResponse {
+  repeated Evento eventos = 1;
+}
+
+message ObtenerDisponibilidadRequest {
+  string evento_id = 1;
+}
+
+message Asiento {
+  string asiento_id = 1;
+  string zona_id = 2;
+  string fila = 3;      // Ej: "A", "B"
+  int32 numero = 4;     // Ej: 1, 2, 15
+  double precio = 5;
+  string estado = 6;    // DISPONIBLE, RESERVADO, VENDIDO
+}
+
+message ObtenerDisponibilidadResponse {
+  string evento_id = 1;
+  repeated Asiento asientos = 2;
+}
+
+message ReservarAsientoRequest {
+  string evento_id = 1;
+  string asiento_id = 2;
+  string usuario_id = 3;
+}
+
+message ReservarAsientoResponse {
+  string reserva_id = 1;
+  string asiento_id = 2;
+  string estado = 3;
+  string expira_en_iso = 4;
+}
+
+message CrearOrdenRequest {
+  string reserva_id = 1;
+  string usuario_id = 2;
+  string metodo_pago = 3; // Ej: "TARJETA_CREDITO", "TARJETA_SIN_FONDOS"
+}
+
+message CrearOrdenResponse {
+  string orden_id = 1;
+  string estado = 2;      // PENDIENTE_PAGO, COMPLETADA, CANCELADA
+  double total = 3;
+}
+
+message ConsultarOrdenRequest {
+  string orden_id = 1;
+}
+
+message ConsultarOrdenResponse {
+  string orden_id = 1;
+  string reserva_id = 2;
+  string evento_id = 3;
+  string asiento_id = 4;
+  string usuario_id = 5;
+  string estado = 6;
+  double total = 7;
+  string motivo_rechazo = 8;
+  string boleto_qr = 9;
+}
