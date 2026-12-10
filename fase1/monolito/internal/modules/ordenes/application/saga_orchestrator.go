@@ -93,16 +93,14 @@ func (s *SagaOrchestrator) ManejarPagoAprobado(ctx context.Context, evt PagoApro
 
 	orden, err := s.repo.ObtenerPorID(ctx, evt.OrdenID)
 	if err != nil {
+		if s.idempotency != nil {
+			_ = s.idempotency.Release(ctx, evt.EventID)
+		}
 		return err
 	}
 
-	if err := s.inventario.ConfirmarVentaAsiento(ctx, orden.ReservaID, orden.AsientoID); err != nil {
-		return err
-	}
-
-	reserva, err := s.inventario.ValidarReservaActiva(ctx, orden.ReservaID)
+	reserva, err := s.inventario.ObtenerReserva(ctx, orden.ReservaID)
 	if err != nil {
-		// Si la reserva ya cambió a CONFIRMADA, construimos el detalle mínimo desde la orden.
 		reserva = domain.ReservaDetalle{
 			ReservaID: orden.ReservaID,
 			EventoID:  orden.EventoID,
@@ -112,16 +110,35 @@ func (s *SagaOrchestrator) ManejarPagoAprobado(ctx context.Context, evt PagoApro
 		}
 	}
 
+	if err := s.inventario.ConfirmarVentaAsiento(ctx, orden.ReservaID, orden.AsientoID); err != nil {
+		if s.idempotency != nil {
+			_ = s.idempotency.Release(ctx, evt.EventID)
+		}
+		return err
+	}
+
 	qrPayload, err := s.notificaciones.EmitirBoleto(ctx, orden.ID, reserva)
 	if err != nil {
+		if s.idempotency != nil {
+			_ = s.idempotency.Release(ctx, evt.EventID)
+		}
 		return err
 	}
 
 	if err := orden.Completar(qrPayload, s.now().UTC()); err != nil {
+		if s.idempotency != nil {
+			_ = s.idempotency.Release(ctx, evt.EventID)
+		}
 		return err
 	}
 
-	return s.repo.Actualizar(ctx, orden)
+	if err := s.repo.Actualizar(ctx, orden); err != nil {
+		if s.idempotency != nil {
+			_ = s.idempotency.Release(ctx, evt.EventID)
+		}
+		return err
+	}
+	return nil
 }
 
 // ManejarPagoRechazado ejecuta la compensación: cancela la orden y libera el asiento en inventario.
@@ -138,18 +155,33 @@ func (s *SagaOrchestrator) ManejarPagoRechazado(ctx context.Context, evt PagoRec
 
 	orden, err := s.repo.ObtenerPorID(ctx, evt.OrdenID)
 	if err != nil {
+		if s.idempotency != nil {
+			_ = s.idempotency.Release(ctx, evt.EventID)
+		}
 		return err
 	}
 
 	if err := orden.Cancelar(evt.Motivo, s.now().UTC()); err != nil {
+		if s.idempotency != nil {
+			_ = s.idempotency.Release(ctx, evt.EventID)
+		}
 		return err
 	}
 
 	if err := s.inventario.LiberarAsiento(ctx, orden.ReservaID, orden.AsientoID); err != nil {
+		if s.idempotency != nil {
+			_ = s.idempotency.Release(ctx, evt.EventID)
+		}
 		return err
 	}
 
-	return s.repo.Actualizar(ctx, orden)
+	if err := s.repo.Actualizar(ctx, orden); err != nil {
+		if s.idempotency != nil {
+			_ = s.idempotency.Release(ctx, evt.EventID)
+		}
+		return err
+	}
+	return nil
 }
 
 // ConsultarOrden retorna el estado actual de una orden.

@@ -36,6 +36,13 @@ func (m *memIdem) CheckAndMark(_ context.Context, eventID string, _ time.Duratio
 	return false, nil
 }
 
+func (m *memIdem) Release(_ context.Context, eventID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.seen, eventID)
+	return nil
+}
+
 func TestPagosService_AprobacionRechazoEIdempotencia(t *testing.T) {
 	repo := &memPagoRepo{}
 	idem := &memIdem{seen: make(map[string]bool)}
@@ -75,5 +82,37 @@ func TestPagosService_AprobacionRechazoEIdempotencia(t *testing.T) {
 
 	if len(repo.pagos) != 2 {
 		t.Fatalf("esperado exactamente 2 pagos persistidos, obtenido %d", len(repo.pagos))
+	}
+
+	// Otros motivos por metodo de pago
+	for _, tc := range []struct {
+		metodo string
+		motivo domain.MotivoRechazo
+	}{
+		{domain.MetodoTarjetaRechazada, domain.MotivoTarjetaRechazada},
+		{domain.MetodoErrorProveedor, domain.MotivoErrorProveedor},
+		{domain.MetodoTimeout, domain.MotivoTimeout},
+	} {
+		p, proc, err := svc.ProcesarOrdenCreada(context.Background(), OrdenCreadaEvent{
+			EventID:    "evt-" + tc.metodo,
+			OrdenID:    "ord-" + tc.metodo,
+			Monto:      500,
+			MetodoPago: tc.metodo,
+		})
+		if err != nil || !proc || p.Estado != domain.PagoRechazado || p.MotivoRechazo != tc.motivo {
+			t.Fatalf("falló motivo %s: got=%+v proc=%v err=%v", tc.metodo, p, proc, err)
+		}
+	}
+
+	// Falla global forzada
+	svc.SetForzarFalla(string(domain.MotivoTimeout))
+	pForz, procForz, err := svc.ProcesarOrdenCreada(context.Background(), OrdenCreadaEvent{
+		EventID:    "evt-forzado",
+		OrdenID:    "ord-forzado",
+		Monto:      500,
+		MetodoPago: "TARJETA_CREDITO",
+	})
+	if err != nil || !procForz || pForz.Estado != domain.PagoRechazado || pForz.MotivoRechazo != domain.MotivoTimeout {
+		t.Fatalf("falló SetForzarFalla: got=%+v proc=%v err=%v", pForz, procForz, err)
 	}
 }

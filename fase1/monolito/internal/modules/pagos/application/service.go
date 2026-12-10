@@ -22,6 +22,7 @@ type OrdenCreadaEvent struct {
 type Service struct {
 	repo        domain.Repository
 	idempotency idempotency.Store
+	forzarFalla domain.MotivoRechazo
 	now         func() time.Time
 }
 
@@ -30,6 +31,19 @@ func NewService(repo domain.Repository, idem idempotency.Store) *Service {
 		repo:        repo,
 		idempotency: idem,
 		now:         time.Now,
+	}
+}
+
+// SetForzarFalla configura una falla global (FONDOS_INSUFICIENTES, TARJETA_RECHAZADA, ERROR_PROVEEDOR, TIMEOUT).
+func (s *Service) SetForzarFalla(motivo string) {
+	switch domain.MotivoRechazo(motivo) {
+	case domain.MotivoFondosInsuficientes,
+		domain.MotivoTarjetaRechazada,
+		domain.MotivoErrorProveedor,
+		domain.MotivoTimeout:
+		s.forzarFalla = domain.MotivoRechazo(motivo)
+	default:
+		s.forzarFalla = ""
 	}
 }
 
@@ -55,16 +69,34 @@ func (s *Service) ProcesarOrdenCreada(ctx context.Context, evt OrdenCreadaEvent)
 		CreadoEn:   ahora,
 	}
 
-	if evt.MetodoPago == domain.MetodoTarjetaSinFondos {
+	if s.forzarFalla != "" {
 		pago.Estado = domain.PagoRechazado
-		pago.MotivoRechazo = domain.MotivoFondosInsuficientes
+		pago.MotivoRechazo = s.forzarFalla
 	} else {
-		pago.Estado = domain.PagoAprobado
-		pago.Referencia = "AUTH-" + uuid.NewString()[:8]
+		switch evt.MetodoPago {
+		case domain.MetodoTarjetaSinFondos:
+			pago.Estado = domain.PagoRechazado
+			pago.MotivoRechazo = domain.MotivoFondosInsuficientes
+		case domain.MetodoTarjetaRechazada:
+			pago.Estado = domain.PagoRechazado
+			pago.MotivoRechazo = domain.MotivoTarjetaRechazada
+		case domain.MetodoErrorProveedor:
+			pago.Estado = domain.PagoRechazado
+			pago.MotivoRechazo = domain.MotivoErrorProveedor
+		case domain.MetodoTimeout:
+			pago.Estado = domain.PagoRechazado
+			pago.MotivoRechazo = domain.MotivoTimeout
+		default:
+			pago.Estado = domain.PagoAprobado
+			pago.Referencia = "AUTH-" + uuid.NewString()[:8]
+		}
 	}
 
 	corrID := correlation.FromContext(ctx)
 	if err := s.repo.GuardarConOutbox(ctx, pago, corrID); err != nil {
+		if s.idempotency != nil {
+			_ = s.idempotency.Release(ctx, evt.EventID)
+		}
 		return domain.Pago{}, false, err
 	}
 
