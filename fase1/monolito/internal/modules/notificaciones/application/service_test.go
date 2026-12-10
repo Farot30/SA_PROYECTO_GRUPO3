@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/notificaciones/domain"
-	"github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/shared/correlation"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/notificaciones/domain"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/correlation"
 )
 
 type mockNotifRepo struct {

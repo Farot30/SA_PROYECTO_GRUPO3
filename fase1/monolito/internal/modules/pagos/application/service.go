@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/pagos/domain"
-	"github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/shared/correlation"
-	"github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/shared/idempotency"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/pagos/domain"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/correlation"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/idempotency"
 	"github.com/google/uuid"
 )
 

@@ -3,7 +3,7 @@ package infrastructure
 import (
 	"context"
 
-	"github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/catalogo/domain"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/catalogo/domain"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

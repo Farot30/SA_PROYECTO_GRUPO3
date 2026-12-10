@@ -893,7 +893,7 @@ const file_ticketera_v1_ticketera_proto_rawDesc = "" +
 	"\x0fReservarAsiento\x12$.ticketera.v1.ReservarAsientoRequest\x1a%.ticketera.v1.ReservarAsientoResponse\x12O\n" +
 	"\n" +
 	"CrearOrden\x12\x1f.ticketera.v1.CrearOrdenRequest\x1a .ticketera.v1.CrearOrdenResponse\x12[\n" +
-	"\x0eConsultarOrden\x12#.ticketera.v1.ConsultarOrdenRequest\x1a$.ticketera.v1.ConsultarOrdenResponseBSZQgithub.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/gen/ticketera/v1;ticketerav1b\x06proto3"
+	"\x0eConsultarOrden\x12#.ticketera.v1.ConsultarOrdenRequest\x1a$.ticketera.v1.ConsultarOrdenResponseBOZMgithub.com/SA-PROYECTO-GRUPO3/ticketera-monolito/gen/ticketera/v1;ticketerav1b\x06proto3"
 
 var (
 	file_ticketera_v1_ticketera_proto_rawDescOnce sync.Once

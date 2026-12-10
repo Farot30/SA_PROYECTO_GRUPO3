@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/pagos/domain"
-	"github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/shared/outbox"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/pagos/domain"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/outbox"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )

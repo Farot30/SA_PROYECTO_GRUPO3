@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/inventario/domain"
-	"github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/shared/correlation"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/inventario/domain"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/correlation"
 	"github.com/google/uuid"
 )
 

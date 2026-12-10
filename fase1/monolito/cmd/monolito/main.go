@@ -7,22 +7,24 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
-	ticketerav1 "github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/gen/ticketera/v1"
-	grpcserver "github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/interfaces/grpc"
-	catapp "github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/catalogo/application"
-	catinfra "github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/catalogo/infrastructure"
-	invapp "github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/inventario/application"
-	invinfra "github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/inventario/infrastructure"
-	notifapp "github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/notificaciones/application"
-	notifinfra "github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/notificaciones/infrastructure"
-	ordapp "github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/ordenes/application"
-	ordinfra "github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/ordenes/infrastructure"
-	pagosapp "github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/pagos/application"
-	pagosinfra "github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/pagos/infrastructure"
-	"github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/shared/idempotency"
+	ticketerav1 "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/gen/ticketera/v1"
+	grpcserver "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/interfaces/grpc"
+	catapp "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/catalogo/application"
+	catinfra "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/catalogo/infrastructure"
+	invapp "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/inventario/application"
+	invinfra "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/inventario/infrastructure"
+	notifapp "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/notificaciones/application"
+	notifinfra "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/notificaciones/infrastructure"
+	ordapp "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/ordenes/application"
+	ordinfra "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/ordenes/infrastructure"
+	pagosapp "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/pagos/application"
+	pagosinfra "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/pagos/infrastructure"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/auth"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/idempotency"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
@@ -32,22 +34,24 @@ import (
 )
 
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		Level: slog.LevelInfo,
+	}))
 	slog.SetDefault(logger)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	pgDSN := envOrDefault("DATABASE_URL", "postgres://ticketera_user:cambia_esta_clave@localhost:5432/ticketera?sslmode=disable")
+	pgDSN := buildPostgresDSN()
 	pool, err := pgxpool.New(ctx, pgDSN)
 	if err != nil {
-		logger.Error("no se pudo conectar a PostgreSQL", "error", err)
+		logger.Error("failed to connect to PostgreSQL", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
 	defer pool.Close()
 
-	redisAddr := envOrDefault("REDIS_ADDR", "localhost:6379")
-	redisPass := envOrDefault("REDIS_PASSWORD", "cambia_esta_clave_redis")
+	redisAddr := getEnv("REDIS_ADDR", "localhost:6379")
+	redisPass := getEnv("REDIS_PASSWORD", "cambia_esta_clave_redis")
 	redisClient := redis.NewClient(&redis.Options{
 		Addr:     redisAddr,
 		Password: redisPass,
@@ -77,46 +81,92 @@ func main() {
 		idemStore,
 	)
 
-	port := envOrDefault("GRPC_PORT", "50051")
-	lis, err := net.Listen("tcp", fmt.Sprintf(":%s", port))
+	// Interceptor JWT Keycloak (Plataforma)
+	jwksURL := getEnv("KEYCLOAK_JWKS_URL", "http://keycloak:8080/realms/ticketera/protocol/openid-connect/certs")
+	issuers := splitCSV(getEnv("KEYCLOAK_ISSUER", "http://localhost:8080/realms/ticketera,http://keycloak:8080/realms/ticketera"))
+	clientID := getEnv("KEYCLOAK_CLIENT_ID", "ticketera-grpc")
+
+	jwksProvider := auth.NewJWKSProvider(jwksURL, 5*time.Minute)
+	authInterceptor, err := auth.NewInterceptor(auth.Config{
+		AllowedIssuers: issuers,
+		ClientID:       clientID,
+		Logger:         logger,
+	}, jwksProvider)
 	if err != nil {
-		logger.Error("error abriendo puerto gRPC", "port", port, "error", err)
+		logger.Error("failed to initialize auth interceptor", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
 
-	grpcSrv := grpc.NewServer()
-	ticketerav1.RegisterTicketeraServiceServer(grpcSrv, grpcserver.NewServer(catSvc, invSvc, ordSvc, logger))
+	grpcServer := grpc.NewServer(
+		grpc.UnaryInterceptor(authInterceptor.Unary()),
+		grpc.StreamInterceptor(authInterceptor.Stream()),
+	)
+	ticketerav1.RegisterTicketeraServiceServer(grpcServer, grpcserver.NewServer(catSvc, invSvc, ordSvc, logger))
 
-	healthSrv := health.NewServer()
-	healthSrv.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
-	healthpb.RegisterHealthServer(grpcSrv, healthSrv)
-	reflection.Register(grpcSrv)
+	healthServer := health.NewServer()
+	healthServer.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
+	healthpb.RegisterHealthServer(grpcServer, healthServer)
+	reflection.Register(grpcServer)
+
+	port := getEnv("GRPC_PORT", "50051")
+	lis, err := net.Listen("tcp", fmt.Sprintf(":%s", port))
+	if err != nil {
+		logger.Error("failed to listen", slog.String("port", port), slog.String("error", err.Error()))
+		os.Exit(1)
+	}
 
 	go func() {
 		<-ctx.Done()
-		logger.Info("apagando servidor gRPC...")
+		logger.Info("shutting down gRPC server")
+		healthServer.SetServingStatus("", healthpb.HealthCheckResponse_NOT_SERVING)
 		done := make(chan struct{})
 		go func() {
-			grpcSrv.GracefulStop()
+			grpcServer.GracefulStop()
 			close(done)
 		}()
 		select {
 		case <-done:
 		case <-time.After(5 * time.Second):
-			grpcSrv.Stop()
+			grpcServer.Stop()
 		}
 	}()
 
-	logger.Info("monolito gRPC escuchando", "port", port)
-	if err := grpcSrv.Serve(lis); err != nil {
-		logger.Error("error en servidor gRPC", "error", err)
+	logger.Info("monolito gRPC server listening",
+		slog.String("port", port),
+		slog.String("jwks_url", jwksURL),
+		slog.Any("allowed_issuers", issuers),
+	)
+	if err := grpcServer.Serve(lis); err != nil {
+		logger.Error("gRPC server stopped with error", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
 }
 
-func envOrDefault(key, fallback string) string {
-	if v := os.Getenv(key); v != "" {
+func buildPostgresDSN() string {
+	if dsn := strings.TrimSpace(os.Getenv("DATABASE_URL")); dsn != "" {
+		return dsn
+	}
+	host := getEnv("POSTGRES_HOST", "localhost")
+	port := getEnv("POSTGRES_PORT", "5432")
+	db := getEnv("POSTGRES_DB", "ticketera")
+	user := getEnv("POSTGRES_USER", "ticketera_user")
+	pass := getEnv("POSTGRES_PASSWORD", "cambia_esta_clave")
+	return fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable", user, pass, host, port, db)
+}
+
+func getEnv(key, fallback string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
 		return v
 	}
 	return fallback
+}
+
+func splitCSV(raw string) []string {
+	var out []string
+	for _, part := range strings.Split(raw, ",") {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
 }

@@ -3,9 +3,9 @@ package infrastructure
 import (
 	"context"
 
-	invapp "github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/inventario/application"
-	notifapp "github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/notificaciones/application"
-	"github.com/Farot30/SA_PROYECTO_GRUPO3/fase1/monolito/internal/modules/ordenes/domain"
+	invapp "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/inventario/application"
+	notifapp "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/notificaciones/application"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/ordenes/domain"
 )
 
 // InventarioAdapter adapta inventario/application.Service al puerto de ordenes.
