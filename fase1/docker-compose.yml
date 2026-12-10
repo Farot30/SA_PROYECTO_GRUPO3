@@ -151,6 +151,10 @@ services:
           name=$$(basename "$$file" .avsc)
           subject="$$name-value"
           echo "  - $$subject"
+          curl -sf -X PUT \
+            -H "Content-Type: application/vnd.schemaregistry.v1+json" \
+            --data '{"compatibility":"BACKWARD"}' \
+            "http://schema-registry:8081/config/$$subject" > /dev/null
           escaped=$$(jq -Rs . < "$$file")
           payload="{\"schema\":$$escaped}"
           curl -sf -X POST \
