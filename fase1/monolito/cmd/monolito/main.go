@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -25,6 +26,8 @@ import (
 	pagosinfra "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/pagos/infrastructure"
 	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/auth"
 	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/idempotency"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/messaging"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/outbox"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
@@ -71,7 +74,10 @@ func main() {
 	notifSvc := notifapp.NewService(notifRepo)
 
 	pagosRepo := pagosinfra.NewPostgresRepository(pool)
-	_ = pagosapp.NewService(pagosRepo, idemStore)
+	pagosSvc := pagosapp.NewService(pagosRepo, idemStore)
+	if falla := strings.TrimSpace(os.Getenv("PAGOS_FORZAR_FALLA")); falla != "" {
+		pagosSvc.SetForzarFalla(falla)
+	}
 
 	ordRepo := ordinfra.NewPostgresRepository(pool)
 	ordSvc := ordapp.NewSagaOrchestrator(
@@ -80,6 +86,30 @@ func main() {
 		ordinfra.NewNotificacionesAdapter(notifSvc),
 		idemStore,
 	)
+
+	// Mensajería Kafka + Avro (Schema Registry) + Outbox Relay + Worker de expiración
+	kafkaBrokers := splitCSV(getEnv("KAFKA_BROKERS", "localhost:29092"))
+	schemaRegistryURL := getEnv("SCHEMA_REGISTRY_URL", "http://localhost:8081")
+	outboxInterval := time.Duration(getEnvInt("OUTBOX_INTERVAL_MS", 500)) * time.Millisecond
+	expInterval := time.Duration(getEnvInt("EXPIRATION_INTERVAL_SEC", 15)) * time.Second
+
+	registryClient := messaging.NewSchemaRegistryClient(schemaRegistryURL)
+	avroCodec := messaging.NewAvroCodec(registryClient)
+	kafkaPub := messaging.NewKafkaPublisher(kafkaBrokers, avroCodec)
+	defer kafkaPub.Close()
+
+	outboxRelay := outbox.NewRelay(
+		pool,
+		kafkaPub,
+		[]string{"inventario", "ordenes", "pagos", "notificaciones"},
+		logger,
+		outboxInterval,
+	)
+	consumers := messaging.NewKafkaConsumers(kafkaBrokers, avroCodec, pagosSvc, ordSvc, logger)
+
+	go outboxRelay.Run(ctx)
+	go invSvc.RunExpirationWorker(ctx, expInterval, logger)
+	go consumers.Run(ctx)
 
 	// Interceptor JWT Keycloak (Plataforma)
 	jwksURL := getEnv("KEYCLOAK_JWKS_URL", "http://keycloak:8080/realms/ticketera/protocol/openid-connect/certs")
@@ -169,4 +199,16 @@ func splitCSV(raw string) []string {
 		}
 	}
 	return out
+}
+
+func getEnvInt(key string, fallback int) int {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n <= 0 {
+		return fallback
+	}
+	return n
 }
