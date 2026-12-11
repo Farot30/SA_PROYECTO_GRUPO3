@@ -19,6 +19,9 @@
    - [3.2 Estructura de los Esquemas Avro](#32-estructura-de-los-esquemas-avro)
 4. [Registros de Decisión de Arquitectura (ADRs)](#4-registros-de-decisión-de-arquitectura-adrs)
    - [4.1 ADR-001: Estilo de arquitectura (Monolito modular hexagonal)](#41-adr-001-estilo-de-arquitectura-monolito-modular-hexagonal)
+   - [4.2 ADR-002: Estrategia contra la sobreventa (Bloqueo optimista con `version` en PostgreSQL)](#42-adr-002-estrategia-contra-la-sobreventa-bloqueo-optimista-con-version-en-postgresql)
+   - [4.3 ADR-003: Tipo de Saga implementada (Saga orquestada)](#43-adr-003-tipo-de-saga-implementada-saga-orquestada)
+   - [4.4 ADR-004: Estrategia de extracción de módulos hacia microservicios para la Fase 2](#44-adr-004-estrategia-de-extracción-de-módulos-hacia-microservicios-para-la-fase-2)
 5. [Conclusiones](#5-conclusiones)
 
 ---
@@ -363,6 +366,77 @@ La comunicación entre módulos ocurre únicamente mediante interfaces/adaptador
 #### Consecuencias
 * **Positivas:** Despliegue simple en un solo contenedor Docker, pruebas unitarias rápidas sin infraestructura externa al *mockear* puertos, y fronteras claras listas para migrar cada módulo a un microservicio en Fase 2.
 * **Negativas:** Mayor cantidad de interfaces, DTOs y adaptadores *in-process* (por ejemplo, `module_adapters.go` en `ordenes`) frente a llamadas directas entre paquetes.
+
+### 4.2 ADR-002: Estrategia contra la sobreventa (Bloqueo optimista con `version` en PostgreSQL)
+
+* **Estado:** Aceptada  
+* **Fecha:** Diciembre 2026  
+
+#### Contexto
+En eventos de alta demanda, cientos de compradores intentan reservar el mismo asiento numerado al mismo tiempo (validado con 200 solicitudes concurrentes). El sistema debe garantizar **cero sobreventa** incluso si Redis sufre un reinicio o vaciado en caliente (`FLUSHALL`).
+
+#### Decisión
+Implementar **bloqueo optimista basado en columna `version`** directamente en PostgreSQL (`inventario.asientos`). Al ejecutar `ReservarAsientoOptimista`, dentro de una transacción ACID se realiza una actualización condicional atómica:
+* Se verifica `id`, `evento_id`, `estado = 'DISPONIBLE'` y `version = versionActual`, incrementando `version = version + 1` y asignando `estado = 'RESERVADO'` con `reservado_hasta` (+10 minutos).
+* Si la actualización afecta `0` filas, la transacción se revierte y retorna `ErrAsientoNoDisponible` (mapeado a `FAILED_PRECONDITION` en gRPC).
+* Si afecta `1` fila, en la misma transacción se inserta la reserva en `inventario.reservas` y el evento `ReservaCreada` en `inventario.outbox`.
+
+#### Alternativas consideradas
+* **Lock distribuido exclusivo en Redis (`SET NX`):** Descartado como mecanismo único de verdad porque un vaciado de Redis (`FLUSHALL`) o expiración prematura del lock podría permitir doble reserva en PostgreSQL.
+* **Bloqueo pesimista (`SELECT ... FOR UPDATE`):** Descartado frente al bloqueo optimista para evitar retener bloqueos de fila durante lecturas previas y mantener mayor rendimiento bajo contención.
+
+#### Consecuencias
+* **Positivas:** Garantía estricta de cero sobreventa respaldada por la atomicidad de PostgreSQL (resiliente ante caídas o vaciados de Redis) y consistencia directa con el registro en `inventario.outbox`.
+* **Negativas:** Las 199 peticiones concurrentes perdedoras reciben rechazo inmediato y requieren que el cliente consulte nuevamente disponibilidad si desea otro asiento.
+
+### 4.3 ADR-003: Tipo de Saga implementada (Saga orquestada)
+
+* **Estado:** Aceptada  
+* **Fecha:** Diciembre 2026  
+
+#### Contexto
+El proceso de compra involucra múltiples módulos con esquemas independientes (`inventario`, `ordenes`, `pagos`, `notificaciones`) sin transacciones distribuidas 2PC. Además, al ser el **Grupo 3 (grupo impar)**, la especificación del proyecto exige implementar una **Saga orquestada** con flujo de compensación ante fallos de pago o expiración de reserva.
+
+#### Decisión
+Centralizar la coordinación del flujo de compra en el componente `SagaOrchestrator` dentro del módulo **Órdenes** (`internal/modules/ordenes/application/saga_orchestrator.go`):
+1. `CrearOrden` valida la reserva vigente contra Inventario, persiste la orden en `PENDIENTE_PAGO` y registra `OrdenCreada` en `ordenes.outbox`.
+2. **Pagos** consume `orden-creada` (de forma idempotente con Redis) y publica `PagoAprobado` o `PagoRechazado` vía `pagos.outbox`.
+3. **Órdenes** consume el resultado del pago (con idempotencia en Redis):
+   * Si es `PagoAprobado`, ordena a **Inventario** confirmar el asiento (`VENDIDO`), ordena a **Notificaciones** emitir el boleto QR (`BoletoEmitido`) y marca la orden como `COMPLETADA`.
+   * Si es `PagoRechazado`, ejecuta la acción compensatoria `LiberarAsiento` en **Inventario** (devolviendo el asiento a `DISPONIBLE`) y marca la orden como `CANCELADA`.
+
+#### Alternativas consideradas
+* **Saga coreografiada:** Descartada por asignación de variante de grupo (corresponde a grupos pares) y porque dispersa el estado global de la transacción entre múltiples consumidores.
+
+#### Consecuencias
+* **Positivas:** Flujo de negocio y compensación explícitos en un único orquestador fácil de auditar y depurar mediante `x-correlation-id`.
+* **Negativas:** El módulo `ordenes` concentra la lógica de coordinación y conoce los puertos de salida hacia `inventario` y `notificaciones`.
+
+### 4.4 ADR-004: Estrategia de extracción de módulos hacia microservicios para la Fase 2
+
+* **Estado:** Aceptada  
+* **Fecha:** Diciembre 2026  
+
+#### Contexto
+En la Fase 2 el sistema evolucionará de un monolito modular a una arquitectura distribuida de microservicios, por lo que se requiere definir qué módulos se extraerán primero, en qué orden y cómo se minimizará el impacto en el código existente.
+
+#### Decisión
+Ejecutar una **extracción gradual basada en criticidad de carga, aislamiento de fallos y desacoplamiento por puertos**:
+1. **Primera prioridad — `Inventario` y `Pagos`:**
+   * *Inventario* concentra la mayor contención de escritura (ráfagas de reservas sobre asientos numerados) y ejecuta el *worker* de expiración; extraerlo permite escalarlo horizontalmente de forma independiente.
+   * *Pagos* interactúa con pasarelas externas/simuladores propensos a latencia y reintentos; aislarlo evita que fallos o lentitud en cobros afecten al resto del sistema.
+2. **Segunda prioridad — `Notificaciones`:**
+   * Su trabajo (emisión de QR y futuro envío de correos/notificaciones) es naturalmente asíncrono y puede reaccionar directamente a eventos en Kafka sin bloquear la respuesta al usuario.
+3. **Tercera prioridad — `Catálogo` y `Órdenes`:**
+   * *Catálogo* es predominantemente de lectura y puede escalarse con réplicas o caché independiente.
+   * *Órdenes* permanece como orquestador central de la Saga, reemplazando sus adaptadores *in-process* (`module_adapters.go`) por clientes gRPC hacia los microservicios ya extraídos.
+
+#### Alternativas consideradas
+* **Extracción simultánea (*Big Bang*) de los 5 módulos:** Descartada por el alto riesgo operativo de migrar toda la red, despliegues y observabilidad en un solo paso.
+
+#### Consecuencias
+* **Positivas:** La separación actual por esquemas independientes en PostgreSQL (sin llaves foráneas entre módulos), los contratos `.proto`/Avro ya definidos y el patrón hexagonal permiten extraer cada módulo moviendo únicamente sus adaptadores de infraestructura, sin reescribir `domain` ni `application`.
+* **Negativas:** Durante la transición coexistirán llamadas gRPC remotas con adaptadores locales y será necesario desplegar bases de datos o conexiones independientes por servicio.
 
 ---
 
