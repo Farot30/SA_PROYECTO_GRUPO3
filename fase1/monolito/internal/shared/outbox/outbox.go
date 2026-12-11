@@ -25,7 +25,7 @@ type Message struct {
 
 // Publisher abstrae el envío de eventos hacia Kafka (o un bus en memoria en pruebas).
 type Publisher interface {
-	Publish(ctx context.Context, topic, key string, payload []byte, correlationID string) error
+	Publish(ctx context.Context, msg Message) error
 }
 
 // InsertTx inserta un evento en la tabla <schema>.outbox dentro de la transacción activa.
@@ -119,7 +119,7 @@ func (r *Relay) flushSchema(ctx context.Context, schema string) error {
 
 	updateQuery := fmt.Sprintf(`UPDATE %s.outbox SET published = TRUE, published_at = NOW() WHERE id = $1`, schema)
 	for _, m := range pending {
-		if err := r.publisher.Publish(ctx, m.Topic, m.AggregateID, m.Payload, m.CorrelationID); err != nil {
+		if err := r.publisher.Publish(ctx, m); err != nil {
 			return err
 		}
 		if _, err := r.pool.Exec(ctx, updateQuery, m.ID); err != nil {

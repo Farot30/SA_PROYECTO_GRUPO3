@@ -38,6 +38,13 @@ func (m *memIdem) CheckAndMark(_ context.Context, eventID string, _ time.Duratio
 	return false, nil
 }
 
+func (m *memIdem) Release(_ context.Context, eventID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.seen, eventID)
+	return nil
+}
+
 func openTestPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	dsn := os.Getenv("DATABASE_URL")

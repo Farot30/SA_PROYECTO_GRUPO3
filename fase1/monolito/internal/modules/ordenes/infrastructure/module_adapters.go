@@ -34,6 +34,23 @@ func (a *InventarioAdapter) ValidarReservaActiva(ctx context.Context, reservaID 
 	}, nil
 }
 
+func (a *InventarioAdapter) ObtenerReserva(ctx context.Context, reservaID string) (domain.ReservaDetalle, error) {
+	res, err := a.svc.ObtenerReserva(ctx, reservaID)
+	if err != nil {
+		return domain.ReservaDetalle{}, err
+	}
+	return domain.ReservaDetalle{
+		ReservaID: res.ID,
+		EventoID:  res.EventoID,
+		AsientoID: res.AsientoID,
+		ZonaID:    res.ZonaID,
+		Fila:      res.Fila,
+		Numero:    res.Numero,
+		Precio:    res.Precio,
+		UsuarioID: res.UsuarioID,
+	}, nil
+}
+
 func (a *InventarioAdapter) ConfirmarVentaAsiento(ctx context.Context, reservaID, asientoID string) error {
 	return a.svc.ConfirmarVentaAsiento(ctx, reservaID, asientoID)
 }

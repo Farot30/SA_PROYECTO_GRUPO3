@@ -135,6 +135,10 @@ func (m *memInvRepo) LiberarAsiento(_ context.Context, reservaID, asientoID stri
 	return nil
 }
 
+func (m *memInvRepo) ExpirarReservasVencidas(_ context.Context, _ time.Time) (int, error) {
+	return 0, nil
+}
+
 type memOrdRepo struct {
 	mu      sync.Mutex
 	ordenes map[string]orddom.Orden
@@ -187,6 +191,13 @@ func (m *memIdem) CheckAndMark(_ context.Context, eventID string, _ time.Duratio
 	}
 	m.seen[eventID] = true
 	return false, nil
+}
+
+func (m *memIdem) Release(_ context.Context, eventID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.seen, eventID)
+	return nil
 }
 
 func setupBufconnServer(t *testing.T) (ticketerav1.TicketeraServiceClient, healthpb.HealthClient, *ordapp.SagaOrchestrator) {

@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/inventario/domain"
@@ -74,6 +75,11 @@ func (s *Service) ValidarReservaActiva(ctx context.Context, reservaID string) (d
 	return reserva, nil
 }
 
+// ObtenerReserva retorna los datos de una reserva sin exigir que siga ACTIVA.
+func (s *Service) ObtenerReserva(ctx context.Context, reservaID string) (domain.Reserva, error) {
+	return s.repo.ObtenerReservaPorID(ctx, reservaID)
+}
+
 // ConfirmarVentaAsiento marca el asiento como VENDIDO cuando la orden se completa.
 func (s *Service) ConfirmarVentaAsiento(ctx context.Context, reservaID, asientoID string) error {
 	return s.repo.ConfirmarVentaAsiento(ctx, reservaID, asientoID)
@@ -82,4 +88,36 @@ func (s *Service) ConfirmarVentaAsiento(ctx context.Context, reservaID, asientoI
 // LiberarAsiento devuelve el asiento a estado DISPONIBLE como compensación de la Saga.
 func (s *Service) LiberarAsiento(ctx context.Context, reservaID, asientoID string) error {
 	return s.repo.LiberarAsiento(ctx, reservaID, asientoID)
+}
+
+// ExpirarReservasVencidas expira reservas activas cuyo tiempo de 10 minutos venció.
+func (s *Service) ExpirarReservasVencidas(ctx context.Context) (int, error) {
+	return s.repo.ExpirarReservasVencidas(ctx, s.now().UTC())
+}
+
+// RunExpirationWorker ejecuta periódicamente la expiración de reservas hasta cancelar el contexto.
+func (s *Service) RunExpirationWorker(ctx context.Context, interval time.Duration, logger *slog.Logger) {
+	if interval <= 0 {
+		interval = 15 * time.Second
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			count, err := s.ExpirarReservasVencidas(ctx)
+			if err != nil {
+				if logger != nil {
+					logger.Error("error expirando reservas vencidas", slog.String("error", err.Error()))
+				}
+				continue
+			}
+			if count > 0 && logger != nil {
+				logger.Info("reservas expiradas automáticamente", slog.Int("count", count))
+			}
+		}
+	}
 }

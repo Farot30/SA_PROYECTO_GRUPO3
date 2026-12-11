@@ -48,6 +48,7 @@ func (r *PostgresRepository) GuardarConOutbox(ctx context.Context, orden domain.
 		"eventoId":    orden.EventoID,
 		"compradorId": orden.UsuarioID,
 		"total":       orden.Total,
+		"metodoPago":  orden.MetodoPago,
 		"creadoEn":    orden.CreadoEn.UnixMilli(),
 	})
 	if err != nil {

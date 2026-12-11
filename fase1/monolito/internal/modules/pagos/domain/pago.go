@@ -21,7 +21,12 @@ const (
 	MotivoTimeout             MotivoRechazo = "TIMEOUT"
 )
 
-const MetodoTarjetaSinFondos = "TARJETA_SIN_FONDOS"
+const (
+	MetodoTarjetaSinFondos = "TARJETA_SIN_FONDOS"
+	MetodoTarjetaRechazada = "TARJETA_RECHAZADA"
+	MetodoErrorProveedor   = "ERROR_PROVEEDOR"
+	MetodoTimeout          = "TIMEOUT"
+)
 
 type Pago struct {
 	ID            string

@@ -1,6 +1,9 @@
 package domain
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // Repository define el puerto de persistencia del módulo inventario.
 type Repository interface {
@@ -10,4 +13,5 @@ type Repository interface {
 	ObtenerReservaPorID(ctx context.Context, reservaID string) (Reserva, error)
 	ConfirmarVentaAsiento(ctx context.Context, reservaID, asientoID string) error
 	LiberarAsiento(ctx context.Context, reservaID, asientoID string) error
+	ExpirarReservasVencidas(ctx context.Context, now time.Time) (int, error)
 }

@@ -24,6 +24,7 @@ type OrdenRepository interface {
 // InventarioPort desacopla ordenes de la implementación de inventario.
 type InventarioPort interface {
 	ValidarReservaActiva(ctx context.Context, reservaID string) (ReservaDetalle, error)
+	ObtenerReserva(ctx context.Context, reservaID string) (ReservaDetalle, error)
 	ConfirmarVentaAsiento(ctx context.Context, reservaID, asientoID string) error
 	LiberarAsiento(ctx context.Context, reservaID, asientoID string) error
 }

@@ -63,6 +63,13 @@ func (m *memInvPort) ValidarReservaActiva(_ context.Context, _ string) (domain.R
 	return m.detalle, nil
 }
 
+func (m *memInvPort) ObtenerReserva(_ context.Context, _ string) (domain.ReservaDetalle, error) {
+	if m.reservaErr != nil {
+		return domain.ReservaDetalle{}, m.reservaErr
+	}
+	return m.detalle, nil
+}
+
 func (m *memInvPort) ConfirmarVentaAsiento(_ context.Context, _, _ string) error {
 	m.vendidos++
 	return nil
@@ -74,11 +81,13 @@ func (m *memInvPort) LiberarAsiento(_ context.Context, _, _ string) error {
 }
 
 type memNotifPort struct {
-	emitidos int
+	emitidos      int
+	ultimoDetalle domain.ReservaDetalle
 }
 
-func (m *memNotifPort) EmitirBoleto(_ context.Context, ordenID string, _ domain.ReservaDetalle) (string, error) {
+func (m *memNotifPort) EmitirBoleto(_ context.Context, ordenID string, reserva domain.ReservaDetalle) (string, error) {
 	m.emitidos++
+	m.ultimoDetalle = reserva
 	return "QR-" + ordenID, nil
 }
 
@@ -99,6 +108,13 @@ func (m *memIdemStore) CheckAndMark(_ context.Context, eventID string, _ time.Du
 	}
 	m.seen[eventID] = true
 	return false, nil
+}
+
+func (m *memIdemStore) Release(_ context.Context, eventID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.seen, eventID)
+	return nil
 }
 
 func TestSagaOrchestrator_FlujoExitosoEIdempotencia(t *testing.T) {
@@ -155,6 +171,9 @@ func TestSagaOrchestrator_FlujoExitosoEIdempotencia(t *testing.T) {
 	}
 	if inv.vendidos != 1 || notif.emitidos != 1 {
 		t.Fatalf("esperado vendidos=1 y emitidos=1, obtenido vendidos=%d emitidos=%d", inv.vendidos, notif.emitidos)
+	}
+	if notif.ultimoDetalle.Fila != "A" || notif.ultimoDetalle.Numero != 1 {
+		t.Fatalf("esperado Fila=A y Numero=1 en boleto, obtenido Fila=%s Numero=%d", notif.ultimoDetalle.Fila, notif.ultimoDetalle.Numero)
 	}
 }
 

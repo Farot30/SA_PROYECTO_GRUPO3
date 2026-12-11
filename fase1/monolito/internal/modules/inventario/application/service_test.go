@@ -110,6 +110,26 @@ func (m *mockRepo) LiberarAsiento(_ context.Context, reservaID, asientoID string
 	return nil
 }
 
+func (m *mockRepo) ExpirarReservasVencidas(_ context.Context, now time.Time) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	count := 0
+	for id, r := range m.reservas {
+		if r.Estado == domain.ReservaActiva && !r.ExpiraEn.After(now) {
+			r.Estado = domain.ReservaExpirada
+			m.reservas[id] = r
+			if a, ok := m.asientos[r.AsientoID]; ok && a.Estado == domain.EstadoReservado {
+				a.Estado = domain.EstadoDisponible
+				a.Version++
+				a.ReservadoHasta = nil
+				m.asientos[r.AsientoID] = a
+			}
+			count++
+		}
+	}
+	return count, nil
+}
+
 func TestReservarAsiento_Concurrencia200Solicitudes(t *testing.T) {
 	repo := newMockRepo(domain.Asiento{
 		ID:       "asiento-vip-a1",
@@ -184,5 +204,48 @@ func TestReservarAsiento_ReservaExpiradaPuedeReasignarse(t *testing.T) {
 	asiento, _ := repo.ObtenerAsientoPorID(context.Background(), "evt-estadio-2026", "asiento-vip-a2")
 	if asiento.Version != 4 {
 		t.Fatalf("versión esperada 4, obtenida %d", asiento.Version)
+	}
+}
+
+func TestExpirarReservasVencidas(t *testing.T) {
+	repo := newMockRepo(domain.Asiento{
+		ID:       "asiento-exp-1",
+		EventoID: "evt-estadio-2026",
+		ZonaID:   "zona-vip",
+		Fila:     "A",
+		Numero:   3,
+		Precio:   1200,
+		Estado:   domain.EstadoDisponible,
+		Version:  1,
+	})
+	svc := NewService(repo)
+	base := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	svc.now = func() time.Time { return base }
+
+	res, err := svc.ReservarAsiento(context.Background(), "evt-estadio-2026", "asiento-exp-1", "usr-exp")
+	if err != nil {
+		t.Fatalf("ReservarAsiento falló: %v", err)
+	}
+
+	// Antes de 10 minutos no debe expirar
+	svc.now = func() time.Time { return base.Add(9 * time.Minute) }
+	if n, err := svc.ExpirarReservasVencidas(context.Background()); err != nil || n != 0 {
+		t.Fatalf("esperado 0 expiradas a los 9m, got n=%d err=%v", n, err)
+	}
+
+	// A los 10 minutos exactos debe expirar y liberar el asiento
+	svc.now = func() time.Time { return base.Add(10 * time.Minute) }
+	n, err := svc.ExpirarReservasVencidas(context.Background())
+	if err != nil || n != 1 {
+		t.Fatalf("esperado 1 expirada a los 10m, got n=%d err=%v", n, err)
+	}
+
+	rActual, _ := repo.ObtenerReservaPorID(context.Background(), res.ID)
+	if rActual.Estado != domain.ReservaExpirada {
+		t.Fatalf("estado esperado EXPIRADA, got %s", rActual.Estado)
+	}
+	aActual, _ := repo.ObtenerAsientoPorID(context.Background(), "evt-estadio-2026", "asiento-exp-1")
+	if aActual.Estado != domain.EstadoDisponible {
+		t.Fatalf("asiento esperado DISPONIBLE tras expirar, got %s", aActual.Estado)
 	}
 }

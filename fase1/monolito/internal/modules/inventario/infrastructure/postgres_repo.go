@@ -226,3 +226,95 @@ func (r *PostgresRepository) LiberarAsiento(ctx context.Context, reservaID, asie
 
 	return tx.Commit(ctx)
 }
+
+// ExpirarReservasVencidas marca reservas vencidas como EXPIRADA, libera sus asientos
+// y registra el evento ReservaExpirada en inventario.outbox en la misma transacción.
+func (r *PostgresRepository) ExpirarReservasVencidas(ctx context.Context, now time.Time) (int, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	const selectVencidas = `
+		SELECT id, evento_id, asiento_id
+		FROM inventario.reservas
+		WHERE estado = 'ACTIVA' AND expira_en <= $1
+		FOR UPDATE SKIP LOCKED
+	`
+	rows, err := tx.Query(ctx, selectVencidas, now.UTC())
+	if err != nil {
+		return 0, err
+	}
+
+	type vencida struct {
+		id        string
+		eventoID  string
+		asientoID string
+	}
+	var lista []vencida
+	for rows.Next() {
+		var v vencida
+		if err := rows.Scan(&v.id, &v.eventoID, &v.asientoID); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		lista = append(lista, v)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return 0, err
+	}
+	rows.Close()
+
+	if len(lista) == 0 {
+		return 0, tx.Commit(ctx)
+	}
+
+	const updReserva = `UPDATE inventario.reservas SET estado = 'EXPIRADA' WHERE id = $1`
+	const updAsiento = `
+		UPDATE inventario.asientos
+		SET estado = 'DISPONIBLE',
+		    version = version + 1,
+		    reservado_hasta = NULL
+		WHERE id = $1 AND estado = 'RESERVADO'
+	`
+
+	expiradoMs := now.UTC().UnixMilli()
+	for _, v := range lista {
+		if _, err := tx.Exec(ctx, updReserva, v.id); err != nil {
+			return 0, err
+		}
+		if _, err := tx.Exec(ctx, updAsiento, v.asientoID); err != nil {
+			return 0, err
+		}
+
+		payload, err := json.Marshal(map[string]any{
+			"reservaId":  v.id,
+			"asientoId":  v.asientoID,
+			"eventoId":   v.eventoID,
+			"expiradoEn": expiradoMs,
+		})
+		if err != nil {
+			return 0, err
+		}
+
+		if err := outbox.InsertTx(ctx, tx, "inventario", outbox.Message{
+			ID:            uuid.NewString(),
+			AggregateType: "Reserva",
+			AggregateID:   v.id,
+			EventType:     "ReservaExpirada",
+			Topic:         "reserva-expirada",
+			Payload:       payload,
+			CorrelationID: uuid.NewString(),
+			CreatedAt:     now.UTC(),
+		}); err != nil {
+			return 0, err
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return len(lista), nil
+}
