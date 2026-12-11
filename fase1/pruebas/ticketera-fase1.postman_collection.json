@@ -1,0 +1,177 @@
+{
+  "info": {
+    "name": "Ticketera Fase 1 - Grupo 3 (Keycloak + Flujo Compra Saga)",
+    "_postman_id": "a7e4f912-3b6c-4a1d-9c82-1234567890ab",
+    "description": "Colección de pruebas para el monolito gRPC de Ticketera (Fase 1): autenticación OIDC en Keycloak, consulta de catálogo/disponibilidad, compra exitosa con boleto QR y compra con compensación por pago rechazado.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "keycloak_url", "value": "http://localhost:8080/realms/ticketera/protocol/openid-connect/token" },
+    { "key": "grpc_host", "value": "localhost:50051" },
+    { "key": "access_token", "value": "" },
+    { "key": "evento_id", "value": "evt-estadio-2026" },
+    { "key": "asiento_id", "value": "asiento-vip-a4" },
+    { "key": "reserva_id", "value": "" },
+    { "key": "orden_id", "value": "" },
+    { "key": "usuario_id", "value": "comprador1" }
+  ],
+  "item": [
+    {
+      "name": "0. Keycloak - Obtener JWT (comprador1)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Token obtenido', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const json = pm.response.json();",
+              "  pm.collectionVariables.set('access_token', json.access_token);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "grant_type", "value": "password", "type": "text" },
+            { "key": "client_id", "value": "ticketera-grpc", "type": "text" },
+            { "key": "username", "value": "comprador1", "type": "text" },
+            { "key": "password", "value": "1234", "type": "text" }
+          ]
+        },
+        "url": {
+          "raw": "{{keycloak_url}}",
+          "host": ["{{keycloak_url}}"]
+        }
+      }
+    },
+    {
+      "name": "1. gRPC - ListarEventos (usar gRPC Request en Postman con ticketera.proto)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "authorization", "value": "Bearer {{access_token}}" },
+          { "key": "x-correlation-id", "value": "postman-listar-eventos" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "grpc://{{grpc_host}}/ticketera.v1.TicketeraService/ListarEventos",
+          "protocol": "grpc",
+          "host": ["{{grpc_host}}"],
+          "path": ["ticketera.v1.TicketeraService", "ListarEventos"]
+        }
+      }
+    },
+    {
+      "name": "2. gRPC - ObtenerDisponibilidad",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "authorization", "value": "Bearer {{access_token}}" },
+          { "key": "x-correlation-id", "value": "postman-disponibilidad" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"evento_id\": \"{{evento_id}}\"\n}"
+        },
+        "url": {
+          "raw": "grpc://{{grpc_host}}/ticketera.v1.TicketeraService/ObtenerDisponibilidad",
+          "protocol": "grpc",
+          "host": ["{{grpc_host}}"],
+          "path": ["ticketera.v1.TicketeraService", "ObtenerDisponibilidad"]
+        }
+      }
+    },
+    {
+      "name": "3. gRPC - ReservarAsiento",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "authorization", "value": "Bearer {{access_token}}" },
+          { "key": "x-correlation-id", "value": "postman-reserva" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"evento_id\": \"{{evento_id}}\",\n  \"asiento_id\": \"{{asiento_id}}\",\n  \"usuario_id\": \"{{usuario_id}}\"\n}"
+        },
+        "url": {
+          "raw": "grpc://{{grpc_host}}/ticketera.v1.TicketeraService/ReservarAsiento",
+          "protocol": "grpc",
+          "host": ["{{grpc_host}}"],
+          "path": ["ticketera.v1.TicketeraService", "ReservarAsiento"]
+        }
+      }
+    },
+    {
+      "name": "4A. gRPC - CrearOrden (Flujo Exitoso - TARJETA_CREDITO)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "authorization", "value": "Bearer {{access_token}}" },
+          { "key": "x-correlation-id", "value": "postman-orden-ok" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reserva_id\": \"{{reserva_id}}\",\n  \"usuario_id\": \"{{usuario_id}}\",\n  \"metodo_pago\": \"TARJETA_CREDITO\"\n}"
+        },
+        "url": {
+          "raw": "grpc://{{grpc_host}}/ticketera.v1.TicketeraService/CrearOrden",
+          "protocol": "grpc",
+          "host": ["{{grpc_host}}"],
+          "path": ["ticketera.v1.TicketeraService", "CrearOrden"]
+        }
+      }
+    },
+    {
+      "name": "4B. gRPC - CrearOrden (Compensación - TARJETA_SIN_FONDOS)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "authorization", "value": "Bearer {{access_token}}" },
+          { "key": "x-correlation-id", "value": "postman-orden-rechazada" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reserva_id\": \"{{reserva_id}}\",\n  \"usuario_id\": \"{{usuario_id}}\",\n  \"metodo_pago\": \"TARJETA_SIN_FONDOS\"\n}"
+        },
+        "url": {
+          "raw": "grpc://{{grpc_host}}/ticketera.v1.TicketeraService/CrearOrden",
+          "protocol": "grpc",
+          "host": ["{{grpc_host}}"],
+          "path": ["ticketera.v1.TicketeraService", "CrearOrden"]
+        }
+      }
+    },
+    {
+      "name": "5. gRPC - ConsultarOrden",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "authorization", "value": "Bearer {{access_token}}" },
+          { "key": "x-correlation-id", "value": "postman-consultar-orden" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"orden_id\": \"{{orden_id}}\"\n}"
+        },
+        "url": {
+          "raw": "grpc://{{grpc_host}}/ticketera.v1.TicketeraService/ConsultarOrden",
+          "protocol": "grpc",
+          "host": ["{{grpc_host}}"],
+          "path": ["ticketera.v1.TicketeraService", "ConsultarOrden"]
+        }
+      }
+    }
+  ]
+}
