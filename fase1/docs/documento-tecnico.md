@@ -1,0 +1,136 @@
+# Documento Técnico — Proyecto Fase 1: Ticketera de Conciertos y Eventos (Grupo 3)
+
+**Curso:** Software Avanzado (Vacaciones de Diciembre 2026)  
+**Universidad de San Carlos de Guatemala — Facultad de Ingeniería**  
+**Variante asignada (Grupo 3 — Impar):** Estadio con asientos numerados · Saga orquestada  
+
+---
+
+## Índice
+
+1. [Introducción](#1-introducción)
+2. [Desarrollo y Arquitectura del Sistema](#2-desarrollo-y-arquitectura-del-sistema)
+   - [2.1 Diagrama de Contexto del Sistema (C4 Nivel 1)](#21-diagrama-de-contexto-del-sistema-c4-nivel-1)
+   - [2.2 Diagrama de Contenedores y Componentes (C4 Nivel 2)](#22-diagrama-de-contenedores-y-componentes-c4-nivel-2)
+   - [2.3 Diagrama de Arquitectura Hexagonal (Módulo Inventario)](#23-diagrama-de-arquitectura-hexagonal-módulo-inventario)
+   - [2.4 Diagrama de Secuencia: Compra de Boleto (Saga Orquestada y Compensación)](#24-diagrama-de-secuencia-compra-de-boleto-saga-orquestada-y-compensación)
+
+---
+
+## 1. Introducción
+
+El presente documento técnico describe la arquitectura, el diseño modular y los flujos de ejecución de la **Fase 1** del sistema **Ticketera de Conciertos y Eventos** desarrollado por el **Grupo 3**.
+
+Una plataforma de venta de boletos enfrenta desafíos críticos de concurrencia y consistencia que no existen en un comercio electrónico convencional: miles de compradores compiten simultáneamente por un mismo asiento al abrirse una venta, los pagos pueden fallar o reintentarse y bajo ninguna circunstancia se puede vender dos veces el mismo lugar. Para resolverlo, el sistema se construyó como un **monolito modular en Go** siguiendo **arquitectura hexagonal**, lo que garantiza un despliegue único en esta fase mientras mantiene el aislamiento necesario para extraer módulos hacia microservicios en fases posteriores sin reescribir la lógica de negocio.
+
+De acuerdo con la asignación para grupos impares, el sistema implementa:
+* **Variante de dominio:** Estadio con asientos numerados (gestión de eventos, zonas, filas, números de asiento y reserva temporal con expiración automática a los 10 minutos).
+* **Variante técnica:** **Saga orquestada** con flujo de compensación para liberar el asiento cuando un pago es rechazado o cuando la reserva expira.
+
+El ecosistema completo se ejecuta localmente mediante **Docker Compose** con un solo comando e integra:
+* **gRPC + Protocol Buffers** para la API del monolito y el endpoint estándar de salud (`grpc.health.v1`).
+* **Keycloak (OpenID Connect)** para autenticación y control de acceso basado en roles (`comprador`, `organizador-staff`, `administrador`).
+* **PostgreSQL 16** con separación estricta por esquemas independientes (`catalogo`, `inventario`, `ordenes`, `pagos`, `notificaciones`) sin llaves foráneas entre módulos.
+* **Apache Kafka (modo KRaft) + Schema Registry + Avro** junto con el patrón **Outbox** transaccional para garantizar la publicación confiable de eventos de dominio.
+* **Redis 7** para control de idempotencia en consumidores y operaciones de bloqueo.
+* **Observabilidad básica** mediante logs estructurados en JSON (`slog`) y propagación de `x-correlation-id` entre gRPC y Kafka.
+
+---
+
+## 2. Desarrollo y Arquitectura del Sistema
+
+A continuación se detalla el diseño del sistema mediante el modelo C4 (niveles 1 y 2), la vista interna de arquitectura hexagonal aplicada al módulo de inventario y el diagrama de secuencia completo de la compra de boletos. Los archivos fuente editables en formato `.drawio` se encuentran en [`docs/diagramas/`](./diagramas/).
+
+### 2.1 Diagrama de Contexto del Sistema (C4 Nivel 1)
+
+![C4 Nivel 1 — Diagrama de Contexto del Sistema](./diagramas/c4-nivel1-contexto.png)
+
+* **Archivo fuente:** [`c4-nivel1-contexto.drawio`](./diagramas/c4-nivel1-contexto.drawio)
+
+#### Explicación
+El diagrama de contexto delimita el sistema **Ticketera (Grupo 3)** frente a sus usuarios y sistemas externos:
+
+* **Personas (roles en Keycloak):**
+  * **Comprador (`comprador`):** Consulta el catálogo de eventos y disponibilidad de asientos, realiza reservas temporales de asientos numerados (TTL de 10 minutos), crea órdenes de compra y consulta el estado de su orden junto con el boleto QR emitido.
+  * **Organizador / Staff (`organizador-staff`):** Consulta eventos del estadio, zonas, disponibilidad de asientos y el estado de las órdenes.
+  * **Administrador (`administrador`):** Cuenta con acceso completo a todas las operaciones de catálogo, inventario y órdenes.
+* **Sistemas externos y herramientas:**
+  * **Keycloak (OIDC / IAM):** Sistema externo de identidad que administra el realm `ticketera`, emite tokens JWT firmados con `RS256` que incluyen los roles del usuario y expone el endpoint público de llaves (`JWKS /certs`) para que el monolito valide cada petición en la entrada gRPC.
+  * **Clientes gRPC / Pruebas:** Herramientas como `grpcurl`, Postman, `k6` o `ghz` que invocan los RPCs expuestos en el puerto `50051` enviando el token `Bearer JWT` y el encabezado `x-correlation-id`, incluyendo las pruebas de concurrencia de 200 solicitudes simultáneas.
+
+---
+
+### 2.2 Diagrama de Contenedores y Componentes (C4 Nivel 2)
+
+![C4 Nivel 2 — Diagrama de Contenedores y Componentes](./diagramas/c4-nivel2-contenedores.png)
+
+* **Archivo fuente:** [`c4-nivel2-contenedores.drawio`](./diagramas/c4-nivel2-contenedores.drawio)
+
+#### Explicación
+El diagrama de contenedores muestra todos los servicios orquestados en la red Docker `ticketera-net` y la estructura interna del monolito modular:
+
+* **Contenedor `Monolito modular` (Go 1.23 · gRPC `:50051`):**
+  * **Capa de entrada (`API gRPC + Interceptor JWT / RBAC`):** Valida la firma JWKS, `iss`, `exp`, `azp` y roles del token antes de delegar a los casos de uso; además inyecta los claims y el `correlation-id` en el contexto de ejecución.
+  * **Health gRPC (`grpc.health.v1`):** Endpoint público (sin requerimiento de JWT) utilizado por Docker (`grpc_health_probe`) para verificar el estado saludable del monolito.
+  * **Cinco módulos hexagonales aislados:**
+    * **Catálogo:** Expone `ListarEventos` (eventos, lugares, fechas y precios por zona).
+    * **Inventario:** Expone `ObtenerDisponibilidad` y `ReservarAsiento`, controla asientos numerados, reserva temporal de 10 minutos y prevención de sobreventa.
+    * **Órdenes (Orquestador Saga):** Expone `CrearOrden` y `ConsultarOrden`, coordina el ciclo completo de la compra y su compensación.
+    * **Pagos:** Simulador de cobros con fallas configurables invocado como comando interno por la Saga.
+    * **Notificaciones:** Genera y registra el boleto con código QR cuando el pago es aprobado.
+  * **Componentes transversales (`internal/shared`):**
+    * `Correlation-ID + Logs JSON`: Propagación del identificador de correlación en metadata gRPC y headers de Kafka.
+    * `Outbox Relay`: Worker que consulta periódicamente las tablas `outbox` de los esquemas en PostgreSQL, serializa los eventos en Avro consultando el Schema Registry y los publica en Kafka.
+    * `Consumidores Kafka idempotentes`: Escuchan los tópicos de resultados (`pago-aprobado`, `pago-rechazado`, `reserva-expirada`, etc.) y verifican en Redis (`SET NX`) si un evento ya fue procesado para descartar duplicados.
+* **Contenedores de soporte:**
+  * **PostgreSQL 16 (`:5432`):** Aloja cinco esquemas independientes (`catalogo`, `inventario`, `pagos`, `notificaciones`, `ordenes`) sin tablas compartidas.
+  * **Redis 7 (`:6379`):** Almacena llaves de idempotencia (`procesado:{eventId}`) y soporte para locks.
+  * **Apache Kafka 7.6 en modo KRaft (`:9092` interno / `:29092` host):** Broker sin Zookeeper para los tópicos de dominio (`reserva-creada`, `orden-creada`, `pago-aprobado`, `pago-rechazado`, `boleto-emitido`, `reserva-expirada`).
+  * **Schema Registry 7.6 (`:8081`):** Almacena y versiona los esquemas Avro (`*-value`) en el tópico `_schemas`.
+  * **Keycloak 26 (`:8080`):** Importa automáticamente el realm `ticketera` al arrancar.
+  * **Jobs de inicialización (`kafka-init` y `avro-init`):** Contenedores *one-shot* que garantizan la creación automática de los 6 tópicos y el registro de los contratos `.avsc` antes de iniciar el monolito.
+
+---
+
+### 2.3 Diagrama de Arquitectura Hexagonal (Módulo Inventario)
+
+![Arquitectura Hexagonal del módulo Inventario](./diagramas/hexagonal-modulo-inventario.png)
+
+* **Archivo fuente:** [`hexagonal-modulo-inventario.drawio`](./diagramas/hexagonal-modulo-inventario.drawio)
+
+#### Explicación
+Este diagrama toma al módulo **Inventario** como plantilla de la separación en capas aplicada en los cinco módulos bajo `internal/modules/`:
+
+* **Núcleo de Dominio (`domain`):** Contiene únicamente reglas de negocio puras en Go estándar, sin dependencias de frameworks ni bases de datos. Define las entidades (`Asiento`, `Reserva`), objetos de valor (`EstadoAsiento`: `DISPONIBLE`, `RESERVADO`, `VENDIDO`), errores de dominio (`ErrAsientoNoDisponible`, `ErrReservaExpirada`) y las invariantes (por ejemplo, solo reservar un asiento si está `DISPONIBLE` y confirmarlo únicamente si está `RESERVADO` y no ha expirado).
+* **Capa de Aplicación (`application`):** Implementa los casos de uso (`ReservarAsiento`, `ObtenerDisponibilidad`, `ValidarReserva`, `ConfirmarAsiento`, `LiberarAsiento`, `ExpirarReservas`) orquestando el dominio a través de puertos de entrada (*driving ports*) y puertos de salida (*driven ports*) definidos como interfaces.
+* **Capa de Infraestructura (`infrastructure`):** Implementa los adaptadores concretos:
+  * **Adaptadores primarios (entrada):** Handler gRPC (`ListarEventos`/`ObtenerDisponibilidad`/`ReservarAsiento`), fachada *in-process* consumida por el módulo Órdenes para la Saga, y el *scheduler* periódico de expiración de reservas.
+  * **Adaptadores secundarios (salida):** Repositorio PostgreSQL sobre el esquema `inventario` (usando control de concurrencia transaccional y registro en `inventario.outbox` dentro de la misma transacción), integración con Redis y reloj del sistema.
+
+---
+
+### 2.4 Diagrama de Secuencia: Compra de Boleto (Saga Orquestada y Compensación)
+
+![Diagrama de Secuencia — Compra de Boleto con Saga Orquestada y Compensación](./diagramas/secuencia-compra-saga.png)
+
+* **Archivo fuente:** [`secuencia-compra-saga.drawio`](./diagramas/secuencia-compra-saga.drawio)
+
+#### Explicación
+El diagrama de secuencia detalla el flujo completo de punta a punta de una compra, dividido en cinco etapas:
+
+0. **Autenticación OIDC (Keycloak):** El cliente comprador obtiene un `access_token` JWT (`RS256`) con el rol `comprador` desde el realm `ticketera`.
+1. **Reserva temporal del asiento numerado (TTL 10 min · cero sobreventa):**
+   * El comprador invoca `ReservarAsiento` enviando el JWT y `x-correlation-id`.
+   * El interceptor JWT valida firma (vía JWKS cacheado), emisor, expiración, cliente y rol.
+   * El módulo Inventario ejecuta la transacción de reserva asegurando que, ante 200 solicitudes concurrentes sobre el mismo asiento, únicamente 1 obtenga la reserva (`expira_en = now() + 10 min`) y registre el evento `ReservaCreada` en `inventario.outbox`; las 199 restantes reciben fallo controlado (`FAILED_PRECONDITION`).
+2. **Creación de Orden e inicio de la Saga Orquestada:**
+   * Al invocar `CrearOrden`, el módulo **Órdenes** actúa como orquestador: valida la vigencia y titularidad de la reserva contra Inventario, persiste la orden en estado `PENDIENTE_PAGO` junto con el evento `OrdenCreada` en `ordenes.outbox`, y responde al cliente con el `orden_id`.
+   * El **Outbox Relay** publica los eventos pendientes en Kafka en formato Avro.
+3. **Cobro y resultado del pago:**
+   * El orquestador solicita a **Pagos** procesar el cobro. El simulador evalúa fallas configurables y registra el pago junto con `PagoAprobado` o `PagoRechazado` en `pagos.outbox`, que el Relay publica en Kafka.
+   * Los consumidores idempotentes de **Órdenes** procesan el evento verificando en Redis (`SET NX procesado:{eventId}`) para descartar mensajes repetidos.
+4. **Desenlace de la Saga (camino feliz, compensación y expiración):**
+   * **Si `PagoAprobado` (camino feliz):** Órdenes confirma el asiento en Inventario (`VENDIDO`), solicita a Notificaciones emitir el boleto con código QR (registrando `BoletoEmitido` en `notificaciones.outbox`) y actualiza la orden a `COMPLETADA`.
+   * **Si `PagoRechazado` (compensación):** Órdenes ejecuta la acción compensatoria `LiberarAsiento` sobre Inventario para devolver el asiento a estado `DISPONIBLE` y marca la orden como `CANCELADA`.
+   * **Si expira la reserva (10 min sin pago confirmado):** El *worker* de expiración de Inventario libera los asientos vencidos, emite `ReservaExpirada` vía Outbox y Órdenes actualiza la orden pendiente como `EXPIRADA`.
+5. **Consulta del resultado:** El comprador invoca `ConsultarOrden` y obtiene el estado final (`COMPLETADA` con código QR, `CANCELADA` o `EXPIRADA`).
