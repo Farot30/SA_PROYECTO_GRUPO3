@@ -14,6 +14,10 @@
    - [2.2 Diagrama de Contenedores y Componentes (C4 Nivel 2)](#22-diagrama-de-contenedores-y-componentes-c4-nivel-2)
    - [2.3 Diagrama de Arquitectura Hexagonal (Módulo Inventario)](#23-diagrama-de-arquitectura-hexagonal-módulo-inventario)
    - [2.4 Diagrama de Secuencia: Compra de Boleto (Saga Orquestada y Compensación)](#24-diagrama-de-secuencia-compra-de-boleto-saga-orquestada-y-compensación)
+3. [Catálogo de Eventos](#3-catálogo-de-eventos)
+   - [3.1 Resumen de Eventos, Productores y Consumidores](#31-resumen-de-eventos-productores-y-consumidores)
+   - [3.2 Estructura de los Esquemas Avro](#32-estructura-de-los-esquemas-avro)
+4. [Conclusiones](#4-conclusiones)
 
 ---
 
@@ -134,3 +138,107 @@ El diagrama de secuencia detalla el flujo completo de punta a punta de una compr
    * **Si `PagoRechazado` (compensación):** Órdenes ejecuta la acción compensatoria `LiberarAsiento` sobre Inventario para devolver el asiento a estado `DISPONIBLE` y marca la orden como `CANCELADA`.
    * **Si expira la reserva (10 min sin pago confirmado):** El *worker* de expiración de Inventario libera los asientos vencidos, emite `ReservaExpirada` vía Outbox y Órdenes actualiza la orden pendiente como `EXPIRADA`.
 5. **Consulta del resultado:** El comprador invoca `ConsultarOrden` y obtiene el estado final (`COMPLETADA` con código QR, `CANCELADA` o `EXPIRADA`).
+
+---
+
+## 3. Catálogo de Eventos
+
+Todos los eventos de dominio se serializan con **Apache Avro** bajo el namespace `com.ticketera.eventos`, se validan contra **Schema Registry** (`*-value`, compatibilidad `BACKWARD`) y se publican mediante el patrón **Outbox** transaccional en PostgreSQL hacia **Apache Kafka** (modo KRaft), propagando los encabezados `x-correlation-id` y `event-id`.
+
+### 3.1 Resumen de Eventos, Productores y Consumidores
+
+| Evento | Tópico Kafka | Subject Schema Registry | Productor (Esquema Outbox) | Consumidores | Contrato |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `ReservaCreada` | `reserva-creada` | `ReservaCreada-value` | **Inventario** (`inventario.outbox`) | Trazabilidad / auditoría externa (sin consumidor interno activo en Fase 1) | [`ReservaCreada.avsc`](../contratos/avro/ReservaCreada.avsc) |
+| `OrdenCreada` | `orden-creada` | `OrdenCreada-value` | **Órdenes** (`ordenes.outbox`) | **Pagos** (grupo `ticketera-pagos`, idempotente con Redis) | [`OrdenCreada.avsc`](../contratos/avro/OrdenCreada.avsc) |
+| `PagoAprobado` | `pago-aprobado` | `PagoAprobado-value` | **Pagos** (`pagos.outbox`) | **Órdenes** (grupo `ticketera-ordenes-aprobado`, idempotente con Redis) | [`PagoAprobado.avsc`](../contratos/avro/PagoAprobado.avsc) |
+| `PagoRechazado` | `pago-rechazado` | `PagoRechazado-value` | **Pagos** (`pagos.outbox`) | **Órdenes** (grupo `ticketera-ordenes-rechazado`, dispara compensación) | [`PagoRechazado.avsc`](../contratos/avro/PagoRechazado.avsc) |
+| `BoletoEmitido` | `boleto-emitido` | `BoletoEmitido-value` | **Notificaciones** (`notificaciones.outbox`) | Trazabilidad / auditoría y futuros consumidores de notificación (Fase 2) | [`BoletoEmitido.avsc`](../contratos/avro/BoletoEmitido.avsc) |
+| `ReservaExpirada` | `reserva-expirada` | `ReservaExpirada-value` | **Inventario** (`inventario.outbox`, worker de expiración) | Trazabilidad / auditoría externa y conciliación de reservas vencidas | [`ReservaExpirada.avsc`](../contratos/avro/ReservaExpirada.avsc) |
+
+### 3.2 Estructura de los Esquemas Avro
+
+#### `ReservaCreada`
+Emitido cuando un comprador reserva exitosamente un asiento numerado disponible por un período temporal de 10 minutos.
+
+| Campo | Tipo Avro | Descripción |
+| :--- | :--- | :--- |
+| `reservaId` | `string` | Identificador único de la reserva creada. |
+| `ordenId` | `string` | Identificador de orden asociado (vacío al momento de la reserva inicial). |
+| `eventoId` | `string` | Identificador del evento en el catálogo. |
+| `asientoId` | `string` | Identificador del asiento numerado reservado. |
+| `fila` | `string` | Fila del asiento en el estadio. |
+| `numero` | `int` | Número del asiento dentro de la fila. |
+| `zonaId` | `string` | Identificador de la zona del estadio. |
+| `precio` | `bytes` (`decimal`, precision `10`, scale `2`) | Precio unitario del asiento. |
+| `compradorId` | `string` | Identificador del usuario comprador. |
+| `expiraEn` | `long` (`timestamp-millis`) | Marca de tiempo de expiración de la reserva. |
+| `creadoEn` | `long` (`timestamp-millis`) | Marca de tiempo de creación de la reserva. |
+
+#### `OrdenCreada`
+Emitido por el orquestador **Órdenes** al iniciar una compra en estado `PENDIENTE_PAGO` para disparar el procesamiento del cobro.
+
+| Campo | Tipo Avro | Descripción |
+| :--- | :--- | :--- |
+| `ordenId` | `string` | Identificador único de la orden. |
+| `reservaId` | `string` | Identificador de la reserva vinculada. |
+| `eventoId` | `string` | Identificador del evento. |
+| `compradorId` | `string` | Identificador del comprador titular. |
+| `total` | `bytes` (`decimal`, precision `10`, scale `2`) | Monto total a cobrar. |
+| `metodoPago` | `string` (default `"TARJETA_CREDITO"`) | Método de pago seleccionado. |
+| `creadoEn` | `long` (`timestamp-millis`) | Marca de tiempo de creación de la orden. |
+
+#### `PagoAprobado`
+Emitido por **Pagos** cuando el simulador aprueba la transacción de cobro.
+
+| Campo | Tipo Avro | Descripción |
+| :--- | :--- | :--- |
+| `pagoId` | `string` | Identificador único del pago registrado. |
+| `ordenId` | `string` | Identificador de la orden pagada. |
+| `monto` | `bytes` (`decimal`, precision `10`, scale `2`) | Monto aprobado. |
+| `referencia` | `string` | Referencia de autorización generada por el simulador. |
+| `aprobadoEn` | `long` (`timestamp-millis`) | Marca de tiempo de aprobación. |
+
+#### `PagoRechazado`
+Emitido por **Pagos** cuando el cobro falla o se activa una falla configurable; provoca la compensación de la Saga.
+
+| Campo | Tipo Avro | Descripción |
+| :--- | :--- | :--- |
+| `pagoId` | `string` | Identificador único del intento de pago. |
+| `ordenId` | `string` | Identificador de la orden rechazada. |
+| `motivo` | `enum MotivoRechazo` | Valores permitidos: `FONDOS_INSUFICIENTES`, `TARJETA_RECHAZADA`, `ERROR_PROVEEDOR`, `TIMEOUT`. |
+| `rechazadoEn` | `long` (`timestamp-millis`) | Marca de tiempo del rechazo. |
+
+#### `BoletoEmitido`
+Emitido por **Notificaciones** tras confirmar el pago y generar el boleto con su carga útil QR.
+
+| Campo | Tipo Avro | Descripción |
+| :--- | :--- | :--- |
+| `boletoId` | `string` | Identificador único del boleto emitido. |
+| `ordenId` | `string` | Identificador de la orden completada. |
+| `eventoId` | `string` | Identificador del evento. |
+| `asientoId` | `string` | Identificador del asiento confirmado. |
+| `fila` | `string` | Fila del asiento. |
+| `numero` | `int` | Número de asiento. |
+| `zonaId` | `string` | Zona del estadio. |
+| `qrPayload` | `string` | Contenido codificado del código QR del boleto. |
+| `emitidoEn` | `long` (`timestamp-millis`) | Marca de tiempo de emisión del boleto. |
+
+#### `ReservaExpirada`
+Emitido por el *worker* de expiración de **Inventario** cuando una reserva supera su ventana de 10 minutos sin haberse confirmado.
+
+| Campo | Tipo Avro | Descripción |
+| :--- | :--- | :--- |
+| `reservaId` | `string` | Identificador de la reserva vencida. |
+| `asientoId` | `string` | Identificador del asiento liberado a `DISPONIBLE`. |
+| `eventoId` | `string` | Identificador del evento. |
+| `expiradoEn` | `long` (`timestamp-millis`) | Marca de tiempo en que expiró la reserva. |
+
+---
+
+## 4. Conclusiones
+
+1. **Aislamiento modular sin sobrecarga distribuida:** La implementación del monolito modular con arquitectura hexagonal en Go permitió separar claramente los cinco dominios (`catalogo`, `inventario`, `ordenes`, `pagos`, `notificaciones`) tanto en código (`domain`, `application`, `infrastructure`) como en persistencia (esquemas independientes en PostgreSQL), manteniendo un único artefacto desplegable en la Fase 1 y dejando fronteras listas para extraer microservicios en la Fase 2.
+2. **Consistencia transaccional y tolerancia a fallas en mensajería:** La combinación del patrón **Outbox** en PostgreSQL con el *relay* hacia Kafka y los consumidores idempotentes respaldados por Redis (`SET NX`) garantiza que ningún evento de dominio se pierda ante caídas temporales del bróker ni se procese por duplicado ante reintentos.
+3. **Cero sobreventa y compensación automática:** El control de concurrencia en la reserva de asientos numerados, junto con la **Saga orquestada** en el módulo de órdenes y el *worker* de expiración de 10 minutos, asegura que un asiento nunca sea asignado a dos compradores y regrese a estado `DISPONIBLE` cuando un pago es rechazado o una reserva expira.
+4. **Seguridad y observabilidad integradas desde el entorno local:** La validación de tokens JWT (OIDC con Keycloak) y roles en la capa gRPC, sumada a los logs estructurados en JSON y la propagación de `x-correlation-id` entre gRPC y Kafka, facilita el diagnóstico rápido en tiempo real dentro de un entorno reproducible con un solo comando mediante Docker Compose.
