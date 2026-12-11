@@ -17,7 +17,9 @@
 3. [Catálogo de Eventos](#3-catálogo-de-eventos)
    - [3.1 Resumen de Eventos, Productores y Consumidores](#31-resumen-de-eventos-productores-y-consumidores)
    - [3.2 Estructura de los Esquemas Avro](#32-estructura-de-los-esquemas-avro)
-4. [Conclusiones](#4-conclusiones)
+4. [Registros de Decisión de Arquitectura (ADRs)](#4-registros-de-decisión-de-arquitectura-adrs)
+   - [4.1 ADR-001: Estilo de arquitectura (Monolito modular hexagonal)](#41-adr-001-estilo-de-arquitectura-monolito-modular-hexagonal)
+5. [Conclusiones](#5-conclusiones)
 
 ---
 
@@ -175,6 +177,27 @@ Emitido cuando un comprador reserva exitosamente un asiento numerado disponible 
 | `expiraEn` | `long` (`timestamp-millis`) | Marca de tiempo de expiración de la reserva. |
 | `creadoEn` | `long` (`timestamp-millis`) | Marca de tiempo de creación de la reserva. |
 
+```json
+{
+  "type": "record",
+  "name": "ReservaCreada",
+  "namespace": "com.ticketera.eventos",
+  "fields": [
+    { "name": "reservaId",   "type": "string" },
+    { "name": "ordenId",     "type": "string" },
+    { "name": "eventoId",    "type": "string" },
+    { "name": "asientoId",   "type": "string" },
+    { "name": "fila",        "type": "string" },
+    { "name": "numero",      "type": "int" },
+    { "name": "zonaId",      "type": "string" },
+    { "name": "precio",      "type": { "type": "bytes", "logicalType": "decimal", "precision": 10, "scale": 2 } },
+    { "name": "compradorId", "type": "string" },
+    { "name": "expiraEn",    "type": { "type": "long", "logicalType": "timestamp-millis" } },
+    { "name": "creadoEn",    "type": { "type": "long", "logicalType": "timestamp-millis" } }
+  ]
+}
+```
+
 #### `OrdenCreada`
 Emitido por el orquestador **Órdenes** al iniciar una compra en estado `PENDIENTE_PAGO` para disparar el procesamiento del cobro.
 
@@ -188,6 +211,23 @@ Emitido por el orquestador **Órdenes** al iniciar una compra en estado `PENDIEN
 | `metodoPago` | `string` (default `"TARJETA_CREDITO"`) | Método de pago seleccionado. |
 | `creadoEn` | `long` (`timestamp-millis`) | Marca de tiempo de creación de la orden. |
 
+```json
+{
+  "type": "record",
+  "name": "OrdenCreada",
+  "namespace": "com.ticketera.eventos",
+  "fields": [
+    { "name": "ordenId",     "type": "string" },
+    { "name": "reservaId",   "type": "string" },
+    { "name": "eventoId",    "type": "string" },
+    { "name": "compradorId", "type": "string" },
+    { "name": "total",       "type": { "type": "bytes", "logicalType": "decimal", "precision": 10, "scale": 2 } },
+    { "name": "metodoPago",  "type": "string", "default": "TARJETA_CREDITO" },
+    { "name": "creadoEn",    "type": { "type": "long", "logicalType": "timestamp-millis" } }
+  ]
+}
+```
+
 #### `PagoAprobado`
 Emitido por **Pagos** cuando el simulador aprueba la transacción de cobro.
 
@@ -199,6 +239,21 @@ Emitido por **Pagos** cuando el simulador aprueba la transacción de cobro.
 | `referencia` | `string` | Referencia de autorización generada por el simulador. |
 | `aprobadoEn` | `long` (`timestamp-millis`) | Marca de tiempo de aprobación. |
 
+```json
+{
+  "type": "record",
+  "name": "PagoAprobado",
+  "namespace": "com.ticketera.eventos",
+  "fields": [
+    { "name": "pagoId",      "type": "string" },
+    { "name": "ordenId",     "type": "string" },
+    { "name": "monto",       "type": { "type": "bytes", "logicalType": "decimal", "precision": 10, "scale": 2 } },
+    { "name": "referencia",  "type": "string" },
+    { "name": "aprobadoEn",  "type": { "type": "long", "logicalType": "timestamp-millis" } }
+  ]
+}
+```
+
 #### `PagoRechazado`
 Emitido por **Pagos** cuando el cobro falla o se activa una falla configurable; provoca la compensación de la Saga.
 
@@ -208,6 +263,20 @@ Emitido por **Pagos** cuando el cobro falla o se activa una falla configurable; 
 | `ordenId` | `string` | Identificador de la orden rechazada. |
 | `motivo` | `enum MotivoRechazo` | Valores permitidos: `FONDOS_INSUFICIENTES`, `TARJETA_RECHAZADA`, `ERROR_PROVEEDOR`, `TIMEOUT`. |
 | `rechazadoEn` | `long` (`timestamp-millis`) | Marca de tiempo del rechazo. |
+
+```json
+{
+  "type": "record",
+  "name": "PagoRechazado",
+  "namespace": "com.ticketera.eventos",
+  "fields": [
+    { "name": "pagoId",      "type": "string" },
+    { "name": "ordenId",     "type": "string" },
+    { "name": "motivo",      "type": { "type": "enum", "name": "MotivoRechazo", "symbols": ["FONDOS_INSUFICIENTES", "TARJETA_RECHAZADA", "ERROR_PROVEEDOR", "TIMEOUT"] } },
+    { "name": "rechazadoEn", "type": { "type": "long", "logicalType": "timestamp-millis" } }
+  ]
+}
+```
 
 #### `BoletoEmitido`
 Emitido por **Notificaciones** tras confirmar el pago y generar el boleto con su carga útil QR.
@@ -224,6 +293,25 @@ Emitido por **Notificaciones** tras confirmar el pago y generar el boleto con su
 | `qrPayload` | `string` | Contenido codificado del código QR del boleto. |
 | `emitidoEn` | `long` (`timestamp-millis`) | Marca de tiempo de emisión del boleto. |
 
+```json
+{
+  "type": "record",
+  "name": "BoletoEmitido",
+  "namespace": "com.ticketera.eventos",
+  "fields": [
+    { "name": "boletoId",    "type": "string" },
+    { "name": "ordenId",     "type": "string" },
+    { "name": "eventoId",    "type": "string" },
+    { "name": "asientoId",   "type": "string" },
+    { "name": "fila",        "type": "string" },
+    { "name": "numero",      "type": "int" },
+    { "name": "zonaId",      "type": "string" },
+    { "name": "qrPayload",   "type": "string" },
+    { "name": "emitidoEn",   "type": { "type": "long", "logicalType": "timestamp-millis" } }
+  ]
+}
+```
+
 #### `ReservaExpirada`
 Emitido por el *worker* de expiración de **Inventario** cuando una reserva supera su ventana de 10 minutos sin haberse confirmado.
 
@@ -234,9 +322,51 @@ Emitido por el *worker* de expiración de **Inventario** cuando una reserva supe
 | `eventoId` | `string` | Identificador del evento. |
 | `expiradoEn` | `long` (`timestamp-millis`) | Marca de tiempo en que expiró la reserva. |
 
+```json
+{
+  "type": "record",
+  "name": "ReservaExpirada",
+  "namespace": "com.ticketera.eventos",
+  "fields": [
+    { "name": "reservaId",   "type": "string" },
+    { "name": "asientoId",   "type": "string" },
+    { "name": "eventoId",    "type": "string" },
+    { "name": "expiradoEn",  "type": { "type": "long", "logicalType": "timestamp-millis" } }
+  ]
+}
+```
+
 ---
 
-## 4. Conclusiones
+## 4. Registros de Decisión de Arquitectura (ADRs)
+
+### 4.1 ADR-001: Estilo de arquitectura (Monolito modular hexagonal)
+
+* **Estado:** Aceptada  
+* **Fecha:** Diciembre 2026  
+
+#### Contexto
+En la Fase 1 el sistema debe desplegarse como una única unidad ejecutable (no se permiten microservicios), pero debe sentar bases limpias para extraer módulos hacia servicios independientes en la Fase 2 sin reescribir la lógica de negocio. Además, cada módulo debe mantener sus datos aislados y probarse de forma independiente.
+
+#### Decisión
+Adoptar un **Monolito Modular con Arquitectura Hexagonal (Puertos y Adaptadores)** implementado en **Go 1.23**, organizando el código bajo `internal/modules/` en cinco módulos autónomos (`catalogo`, `inventario`, `ordenes`, `pagos`, `notificaciones`), cada uno dividido en tres capas:
+1. **`domain`:** Entidades, objetos de valor, errores de negocio e interfaces de puertos, utilizando únicamente la biblioteca estándar de Go.
+2. **`application`:** Casos de uso y orquestación de reglas de negocio a través de los puertos.
+3. **`infrastructure`:** Adaptadores concretos hacia PostgreSQL (con esquemas independientes y sin llaves foráneas entre módulos), Kafka, Redis y gRPC.
+
+La comunicación entre módulos ocurre únicamente mediante interfaces/adaptadores *in-process* o eventos de dominio en Kafka, nunca accediendo directamente a las tablas de otro módulo.
+
+#### Alternativas consideradas
+* **Monolito tradicional en capas (MVC / N-capas acopladas):** Descartado porque acopla el dominio a PostgreSQL y gRPC y mezcla tablas entre módulos, dificultando la extracción en Fase 2.
+* **Microservicios desde Fase 1:** Descartado por restricción explícita del proyecto y por la sobrecarga operativa innecesaria en esta etapa.
+
+#### Consecuencias
+* **Positivas:** Despliegue simple en un solo contenedor Docker, pruebas unitarias rápidas sin infraestructura externa al *mockear* puertos, y fronteras claras listas para migrar cada módulo a un microservicio en Fase 2.
+* **Negativas:** Mayor cantidad de interfaces, DTOs y adaptadores *in-process* (por ejemplo, `module_adapters.go` en `ordenes`) frente a llamadas directas entre paquetes.
+
+---
+
+## 5. Conclusiones
 
 1. **Aislamiento modular sin sobrecarga distribuida:** La implementación del monolito modular con arquitectura hexagonal en Go permitió separar claramente los cinco dominios (`catalogo`, `inventario`, `ordenes`, `pagos`, `notificaciones`) tanto en código (`domain`, `application`, `infrastructure`) como en persistencia (esquemas independientes en PostgreSQL), manteniendo un único artefacto desplegable en la Fase 1 y dejando fronteras listas para extraer microservicios en la Fase 2.
 2. **Consistencia transaccional y tolerancia a fallas en mensajería:** La combinación del patrón **Outbox** en PostgreSQL con el *relay* hacia Kafka y los consumidores idempotentes respaldados por Redis (`SET NX`) garantiza que ningún evento de dominio se pierda ante caídas temporales del bróker ni se procese por duplicado ante reintentos.
