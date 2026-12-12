@@ -1,20 +1,28 @@
 {
   "info": {
-    "name": "Ticketera Fase 1 - Grupo 3 (Keycloak + Flujo Compra Saga)",
+    "name": "Ticketera Fase 1 - Grupo 3 (API gRPC y flujo de compra)",
     "_postman_id": "a7e4f912-3b6c-4a1d-9c82-1234567890ab",
-    "description": "Colección de pruebas para el monolito gRPC de Ticketera (Fase 1): autenticación OIDC en Keycloak, consulta de catálogo/disponibilidad, compra exitosa con boleto QR y compra con compensación por pago rechazado.",
+    "description": "Pruebas para todos los métodos gRPC expuestos por TicketeraService y flujos de compra aprobado y rechazado. Importa también ticketera-fase1.postman_environment.json, selecciona el entorno local y carga ticketera.proto para las solicitudes gRPC.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "keycloak_url", "value": "http://localhost:8080/realms/ticketera/protocol/openid-connect/token" },
     { "key": "grpc_host", "value": "localhost:50051" },
     { "key": "access_token", "value": "" },
+    { "key": "token_type", "value": "Bearer" },
     { "key": "evento_id", "value": "evt-estadio-2026" },
     { "key": "asiento_id", "value": "asiento-vip-a4" },
+    { "key": "asiento_pago_rechazado", "value": "asiento-vip-a5" },
     { "key": "reserva_id", "value": "" },
+    { "key": "reserva_rechazada_id", "value": "" },
     { "key": "orden_id", "value": "" },
-    { "key": "usuario_id", "value": "comprador1" }
+    { "key": "orden_rechazada_id", "value": "" },
+    { "key": "usuario_id", "value": "comprador1" },
+    { "key": "correlation_id", "value": "postman-ticketera-local" }
   ],
+  "auth": {
+    "type": "noauth"
+  },
   "item": [
     {
       "name": "0. Keycloak - Obtener JWT (comprador1)",
@@ -23,10 +31,15 @@
           "listen": "test",
           "script": {
             "exec": [
-              "pm.test('Token obtenido', function () {",
+              "pm.test('Keycloak entrega un access_token', function () {",
               "  pm.response.to.have.status(200);",
               "  const json = pm.response.json();",
-              "  pm.collectionVariables.set('access_token', json.access_token);",
+              "  pm.expect(json.access_token, JSON.stringify(json)).to.be.a('string').and.not.empty;",
+              "  pm.environment.set('access_token', json.access_token);",
+              "  pm.environment.set('token_type', json.token_type || 'Bearer');",
+              "  pm.environment.set('token_expires_in', json.expires_in);",
+              "  pm.environment.set('token_obtained_at', new Date().toISOString());",
+              "  pm.environment.set('refresh_token', json.refresh_token || '');",
               "});"
             ],
             "type": "text/javascript"
@@ -38,28 +51,48 @@
         "header": [
           { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
         ],
+        "auth": {
+          "type": "noauth"
+        },
         "body": {
           "mode": "urlencoded",
           "urlencoded": [
             { "key": "grant_type", "value": "password", "type": "text" },
-            { "key": "client_id", "value": "ticketera-grpc", "type": "text" },
-            { "key": "username", "value": "comprador1", "type": "text" },
-            { "key": "password", "value": "1234", "type": "text" }
+            { "key": "client_id", "value": "{{client_id}}", "type": "text" },
+            { "key": "username", "value": "{{username}}", "type": "text" },
+            { "key": "password", "value": "{{password}}", "type": "text" }
           ]
         },
         "url": {
           "raw": "{{keycloak_url}}",
-          "host": ["{{keycloak_url}}"]
+          "host": ["localhost"],
+          "port": "8080",
+          "path": ["realms", "ticketera", "protocol", "openid-connect", "token"],
+          "protocol": "http"
         }
       }
     },
     {
-      "name": "1. gRPC - ListarEventos (usar gRPC Request en Postman con ticketera.proto)",
+      "name": "1. gRPC - ListarEventos (importar ticketera.proto)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('La respuesta contiene la lista de eventos', function () {",
+              "  pm.expect(pm.response.code).to.equal(0);",
+              "  pm.expect(pm.response.json()).to.have.property('eventos');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
       "request": {
         "method": "POST",
         "header": [
-          { "key": "authorization", "value": "Bearer {{access_token}}" },
-          { "key": "x-correlation-id", "value": "postman-listar-eventos" }
+          { "key": "authorization", "value": "{{token_type}} {{access_token}}" },
+          { "key": "x-correlation-id", "value": "{{correlation_id}}-listar-eventos" }
         ],
         "body": {
           "mode": "raw",
@@ -75,11 +108,25 @@
     },
     {
       "name": "2. gRPC - ObtenerDisponibilidad",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('La respuesta contiene asientos del evento', function () {",
+              "  pm.expect(pm.response.code).to.equal(0);",
+              "  pm.expect(pm.response.json()).to.have.property('asientos');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
       "request": {
         "method": "POST",
         "header": [
-          { "key": "authorization", "value": "Bearer {{access_token}}" },
-          { "key": "x-correlation-id", "value": "postman-disponibilidad" }
+          { "key": "authorization", "value": "{{token_type}} {{access_token}}" },
+          { "key": "x-correlation-id", "value": "{{correlation_id}}-disponibilidad" }
         ],
         "body": {
           "mode": "raw",
@@ -94,16 +141,32 @@
       }
     },
     {
-      "name": "3. gRPC - ReservarAsiento",
+      "name": "3A. gRPC - ReservarAsiento (flujo aprobado)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Reserva creada', function () {",
+              "  pm.expect(pm.response.code).to.equal(0);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.reservaId || body.reserva_id).to.be.ok;",
+              "  pm.environment.set('reserva_id', body.reservaId || body.reserva_id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
       "request": {
         "method": "POST",
         "header": [
-          { "key": "authorization", "value": "Bearer {{access_token}}" },
-          { "key": "x-correlation-id", "value": "postman-reserva" }
+          { "key": "authorization", "value": "{{token_type}} {{access_token}}" },
+          { "key": "x-correlation-id", "value": "{{correlation_id}}-reserva-rechazada" }
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"evento_id\": \"{{evento_id}}\",\n  \"asiento_id\": \"{{asiento_id}}\",\n  \"usuario_id\": \"{{usuario_id}}\"\n}"
+          "raw": "{\n  \"evento_id\": \"{{evento_id}}\",\n  \"asiento_id\": \"{{asiento_pago_rechazado}}\",\n  \"usuario_id\": \"{{usuario_id}}\"\n}"
         },
         "url": {
           "raw": "grpc://{{grpc_host}}/ticketera.v1.TicketeraService/ReservarAsiento",
@@ -114,12 +177,28 @@
       }
     },
     {
-      "name": "4A. gRPC - CrearOrden (Flujo Exitoso - TARJETA_CREDITO)",
+      "name": "4A. gRPC - CrearOrden (pago aprobado)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Orden creada', function () {",
+              "  pm.expect(pm.response.code).to.equal(0);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.ordenId || body.orden_id).to.be.ok;",
+              "  pm.environment.set('orden_id', body.ordenId || body.orden_id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
       "request": {
         "method": "POST",
         "header": [
-          { "key": "authorization", "value": "Bearer {{access_token}}" },
-          { "key": "x-correlation-id", "value": "postman-orden-ok" }
+          { "key": "authorization", "value": "{{token_type}} {{access_token}}" },
+          { "key": "x-correlation-id", "value": "{{correlation_id}}-orden-ok" }
         ],
         "body": {
           "mode": "raw",
@@ -134,16 +213,32 @@
       }
     },
     {
-      "name": "4B. gRPC - CrearOrden (Compensación - TARJETA_SIN_FONDOS)",
+      "name": "4B. gRPC - ReservarAsiento (flujo rechazado)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Reserva creada para pago rechazado', function () {",
+              "  pm.expect(pm.response.code).to.equal(0);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.reservaId || body.reserva_id).to.be.ok;",
+              "  pm.environment.set('reserva_rechazada_id', body.reservaId || body.reserva_id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
       "request": {
         "method": "POST",
         "header": [
-          { "key": "authorization", "value": "Bearer {{access_token}}" },
-          { "key": "x-correlation-id", "value": "postman-orden-rechazada" }
+          { "key": "authorization", "value": "{{token_type}} {{access_token}}" },
+          { "key": "x-correlation-id", "value": "{{correlation_id}}-reserva-rechazada" }
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"reserva_id\": \"{{reserva_id}}\",\n  \"usuario_id\": \"{{usuario_id}}\",\n  \"metodo_pago\": \"TARJETA_SIN_FONDOS\"\n}"
+          "raw": "{\n  \"reserva_id\": \"{{reserva_rechazada_id}}\",\n  \"usuario_id\": \"{{usuario_id}}\",\n  \"metodo_pago\": \"TARJETA_SIN_FONDOS\"\n}"
         },
         "url": {
           "raw": "grpc://{{grpc_host}}/ticketera.v1.TicketeraService/CrearOrden",
@@ -154,16 +249,102 @@
       }
     },
     {
-      "name": "5. gRPC - ConsultarOrden",
+      "name": "4C. gRPC - CrearOrden (pago rechazado)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Orden de pago rechazado creada', function () {",
+              "  pm.expect(pm.response.code).to.equal(0);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.ordenId || body.orden_id).to.be.ok;",
+              "  pm.environment.set('orden_rechazada_id', body.ordenId || body.orden_id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
       "request": {
         "method": "POST",
         "header": [
-          { "key": "authorization", "value": "Bearer {{access_token}}" },
-          { "key": "x-correlation-id", "value": "postman-consultar-orden" }
+          { "key": "authorization", "value": "{{token_type}} {{access_token}}" },
+          { "key": "x-correlation-id", "value": "{{correlation_id}}-orden-rechazada" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reserva_id\": \"{{reserva_rechazada_id}}\",\n  \"usuario_id\": \"{{usuario_id}}\",\n  \"metodo_pago\": \"TARJETA_SIN_FONDOS\"\n}"
+        },
+        "url": {
+          "raw": "grpc://{{grpc_host}}/ticketera.v1.TicketeraService/CrearOrden",
+          "protocol": "grpc",
+          "host": ["{{grpc_host}}"],
+          "path": ["ticketera.v1.TicketeraService", "CrearOrden"]
+        }
+      }
+    },
+    {
+      "name": "5A. gRPC - ConsultarOrden (pago aprobado)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Orden aprobada completada con boleto QR', function () {",
+              "  pm.expect(pm.response.code).to.equal(0);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.estado).to.equal('COMPLETADA');",
+              "  pm.expect(body.boletoQr || body.boleto_qr).to.be.ok;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "authorization", "value": "{{token_type}} {{access_token}}" },
+          { "key": "x-correlation-id", "value": "{{correlation_id}}-consultar-aprobada" }
         ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"orden_id\": \"{{orden_id}}\"\n}"
+        },
+        "url": {
+          "raw": "grpc://{{grpc_host}}/ticketera.v1.TicketeraService/ConsultarOrden",
+          "protocol": "grpc",
+          "host": ["{{grpc_host}}"],
+          "path": ["ticketera.v1.TicketeraService", "ConsultarOrden"]
+        }
+      }
+    },
+    {
+      "name": "5B. gRPC - ConsultarOrden (pago rechazado)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Orden rechazada cancelada', function () {",
+              "  pm.expect(pm.response.code).to.equal(0);",
+              "  pm.expect(pm.response.json().estado).to.equal('CANCELADA');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "authorization", "value": "{{token_type}} {{access_token}}" },
+          { "key": "x-correlation-id", "value": "{{correlation_id}}-consultar-rechazada" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"orden_id\": \"{{orden_rechazada_id}}\"\n}"
         },
         "url": {
           "raw": "grpc://{{grpc_host}}/ticketera.v1.TicketeraService/ConsultarOrden",
