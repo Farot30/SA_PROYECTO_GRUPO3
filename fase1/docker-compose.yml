@@ -1,0 +1,252 @@
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: ticketera-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-scripts:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - ticketera-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: ticketera-redis
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    networks:
+      - ticketera-net
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: ticketera-kafka
+    restart: unless-stopped
+    environment:
+      
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID}
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,PLAINTEXT_HOST://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    ports:
+      - "29092:29092"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 > /dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    networks:
+      - ticketera-net
+
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.6.0
+    container_name: ticketera-schema-registry
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: PLAINTEXT://kafka:9092
+      SCHEMA_REGISTRY_KAFKASTORE_TOPIC: _schemas
+      SCHEMA_REGISTRY_DEBUG: "false"
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8081/subjects || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - ticketera-net
+
+  kafka-init:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: ticketera-kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        echo "===> Creando tópicos de dominio..."
+        for topic in \
+          reserva-creada \
+          orden-creada \
+          pago-aprobado \
+          pago-rechazado \
+          boleto-emitido \
+          reserva-expirada; do
+          echo "  - $$topic"
+          kafka-topics --bootstrap-server kafka:9092 \
+            --create --if-not-exists \
+            --topic "$$topic" \
+            --partitions 1 \
+            --replication-factor 1
+        done
+        echo "===> Tópicos existentes:"
+        kafka-topics --bootstrap-server kafka:9092 --list
+    restart: "no"
+    networks:
+      - ticketera-net
+
+
+  avro-init:
+    image: alpine:3.20
+    container_name: ticketera-avro-init
+    depends_on:
+      schema-registry:
+        condition: service_healthy
+    volumes:
+      - ./contratos/avro:/avro:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        apk add --no-cache curl jq > /dev/null
+        echo "===> Registrando esquemas Avro en Schema Registry..."
+        for file in /avro/*.avsc; do
+          name=$$(basename "$$file" .avsc)
+          subject="$$name-value"
+          echo "  - $$subject"
+          curl -sf -X PUT \
+            -H "Content-Type: application/vnd.schemaregistry.v1+json" \
+            --data '{"compatibility":"BACKWARD"}' \
+            "http://schema-registry:8081/config/$$subject" > /dev/null
+          escaped=$$(jq -Rs . < "$$file")
+          payload="{\"schema\":$$escaped}"
+          curl -sf -X POST \
+            -H "Content-Type: application/vnd.schemaregistry.v1+json" \
+            --data "$$payload" \
+            "http://schema-registry:8081/subjects/$$subject/versions" > /dev/null
+        done
+        echo "===> Esquemas registrados:"
+        curl -s http://schema-registry:8081/subjects
+    restart: "no"
+    networks:
+      - ticketera-net
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: ticketera-keycloak
+    restart: unless-stopped
+    command:
+      - start-dev
+      - --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_HOSTNAME: localhost
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+      - keycloak_data:/opt/keycloak/data
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8080"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 60s
+    networks:
+      - ticketera-net
+
+  monolito:
+    build:
+      context: ./monolito
+      dockerfile: Dockerfile
+    container_name: ticketera-monolito
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      schema-registry:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      avro-init:
+        condition: service_completed_successfully
+    environment:
+      GRPC_PORT: 50051
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      KAFKA_BROKERS: kafka:9092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/ticketera/protocol/openid-connect/certs
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-http://localhost:8080/realms/ticketera,http://keycloak:8080/realms/ticketera}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-ticketera-grpc}
+    ports:
+      - "50051:50051"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/grpc_health_probe", "-addr=:50051"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - ticketera-net
+
+volumes:
+  postgres_data:
+  redis_data:
+  kafka_data:
+  keycloak_data:
+
+networks:
+  ticketera-net:
+    driver: bridge
+
