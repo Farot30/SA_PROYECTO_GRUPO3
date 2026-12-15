@@ -1,0 +1,33 @@
+# ConfigMaps compartidos por capa para comunicacion interna en el cluster Kubernetes.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ticketera-platform-config
+  namespace: aplicacion
+  labels:
+    app.kubernetes.io/part-of: ticketera-fase2
+data:
+  GRPC_PORT: "50051"
+  POSTGRES_HOST: "postgres.datos.svc.cluster.local"
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: "ticketera"
+  POSTGRES_INVENTARIO_DB: "inventario_db"
+  POSTGRES_PAGOS_DB: "pagos_db"
+  REDIS_ADDR: "redis.datos.svc.cluster.local:6379"
+  KAFKA_BROKERS: "ticketera-kafka-kafka-bootstrap.plataforma.svc.cluster.local:9092"
+  SCHEMA_REGISTRY_URL: "http://schema-registry.plataforma.svc.cluster.local:8081"
+  KEYCLOAK_JWKS_URL: "http://keycloak.plataforma.svc.cluster.local:8080/realms/ticketera/protocol/openid-connect/certs"
+  KEYCLOAK_ISSUER: "http://keycloak.plataforma.svc.cluster.local:8080/realms/ticketera"
+  KEYCLOAK_CLIENT_ID: "ticketera-grpc"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-config
+  namespace: datos
+  labels:
+    app.kubernetes.io/part-of: ticketera-fase2
+data:
+  POSTGRES_DB: "ticketera"
+  POSTGRES_USER: "ticketera_admin"
+  PGDATA: "/var/lib/postgresql/data/pgdata"

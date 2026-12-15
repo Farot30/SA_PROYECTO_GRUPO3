@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init-scripts
+  namespace: datos
+  labels:
+    app: postgres
+    app.kubernetes.io/part-of: ticketera-fase2
+data:
+  01-databases-and-schemas.sql: |
+    -- Bases de datos independientes para Strangler Fig (Fase 2):
+    -- El monolito conserva 'ticketera'; Inventario y Pagos usan sus propias bases.
+    SELECT 'CREATE DATABASE inventario_db'
+    WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'inventario_db')\gexec
+
+    SELECT 'CREATE DATABASE pagos_db'
+    WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'pagos_db')\gexec
+
+    -- Esquemas en la base principal del monolito (compatibilidad Fase 1)
+    CREATE SCHEMA IF NOT EXISTS catalogo;
+    CREATE SCHEMA IF NOT EXISTS ordenes;
+    CREATE SCHEMA IF NOT EXISTS notificaciones;
