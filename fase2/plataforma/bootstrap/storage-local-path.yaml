@@ -1,5 +1,3 @@
-# StorageClass por defecto usando Rancher local-path-provisioner para nodos kubeadm
-# Alternativa en GKE: usar standard-rwo. En VMs locales / GCE con kubeadm, local-path permite PVCs dinamicos.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -17,7 +15,8 @@ metadata:
   name: local-path-provisioner-role
 rules:
   - apiGroups: [""]
-    resources: ["nodes", "persistentvolumeclaims", "configmaps", "pods", "pods/log"]
+    resources:
+      ["nodes", "persistentvolumeclaims", "configmaps", "pods", "pods/log"]
     verbs: ["get", "list", "watch"]
   - apiGroups: [""]
     resources: ["persistentvolumes"]
