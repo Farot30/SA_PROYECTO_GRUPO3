@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aplicacion
+  labels:
+    capa: aplicacion
+    app.kubernetes.io/part-of: ticketera-fase2
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: datos
+  labels:
+    capa: datos
+    app.kubernetes.io/part-of: ticketera-fase2
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: plataforma
+  labels:
+    capa: plataforma
+    app.kubernetes.io/part-of: ticketera-fase2
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observabilidad
+  labels:
+    capa: observabilidad
+    app.kubernetes.io/part-of: ticketera-fase2
