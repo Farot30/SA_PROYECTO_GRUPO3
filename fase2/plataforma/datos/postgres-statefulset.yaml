@@ -53,9 +53,9 @@ spec:
         app.kubernetes.io/part-of: ticketera-fase2
     spec:
       securityContext:
-        fsGroup: 999
-        runAsUser: 999
-        runAsGroup: 999
+        fsGroup: 70
+        runAsUser: 70
+        runAsGroup: 70
         runAsNonRoot: true
       containers:
         - name: postgres
