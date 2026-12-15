@@ -1,0 +1,20 @@
+# Patch de antiafinidad entre replicas para Schema Registry (evita concentrar
+# todas las replicas en un mismo nodo fisico/VM).
+# Uso: kubectl patch deployment schema-registry -n plataforma --patch-file antiaffinity-patch.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: schema-registry
+  namespace: plataforma
+spec:
+  template:
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: schema-registry
+                topologyKey: kubernetes.io/hostname

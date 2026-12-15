@@ -1,0 +1,80 @@
+# Politicas PodDisruptionBudget (PDB) para garantizar disponibilidad durante
+# mantenimiento o drenado de nodos (kubectl drain) sin interrumpir ventas.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: envoy-gateway-pdb
+  namespace: plataforma
+  labels:
+    app.kubernetes.io/part-of: ticketera-fase2
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: envoy-gateway
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: schema-registry-pdb
+  namespace: plataforma
+  labels:
+    app.kubernetes.io/part-of: ticketera-fase2
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: schema-registry
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ticketera-kafka-broker-pdb
+  namespace: plataforma
+  labels:
+    app.kubernetes.io/part-of: ticketera-fase2
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      strimzi.io/cluster: ticketera-kafka
+      strimzi.io/pool-name: broker
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: monolito-pdb
+  namespace: aplicacion
+  labels:
+    app.kubernetes.io/part-of: ticketera-fase2
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: monolito
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: inventario-pdb
+  namespace: aplicacion
+  labels:
+    app.kubernetes.io/part-of: ticketera-fase2
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: inventario
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: pagos-pdb
+  namespace: aplicacion
+  labels:
+    app.kubernetes.io/part-of: ticketera-fase2
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: pagos
