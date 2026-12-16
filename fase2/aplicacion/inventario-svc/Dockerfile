@@ -1,5 +1,5 @@
 # Builder: compila el binario Rust con tonic/prost
-FROM rust:1.86-slim-bookworm AS builder
+FROM rust:1.90-slim-bookworm AS builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends protobuf-compiler pkg-config && rm -rf /var/lib/apt/lists/*
 
@@ -8,7 +8,7 @@ COPY contratos ./contratos
 COPY aplicacion/inventario-svc ./aplicacion/inventario-svc
 
 WORKDIR /workspace/aplicacion/inventario-svc
-RUN cargo build --release
+RUN cargo build --locked --release
 
 # Runtime mínimo sin usuario root
 FROM debian:bookworm-slim

@@ -1,0 +1,16 @@
+apiVersion: v2
+name: ticketera
+description: Ticketera de Conciertos y Eventos - umbrella chart Fase 2
+type: application
+version: 0.1.0
+appVersion: "2.0.0"
+dependencies:
+  - name: monolito
+    version: "0.1.0"
+    repository: ""
+  - name: inventario
+    version: "0.1.0"
+    repository: ""
+  - name: pagos
+    version: "0.1.0"
+    repository: ""
