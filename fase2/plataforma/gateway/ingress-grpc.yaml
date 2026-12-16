@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ticketera-grpc-ingress
+  namespace: plataforma
+  labels:
+    app: envoy-gateway
+    app.kubernetes.io/part-of: ticketera-fase2
+  annotations:
+    nginx.ingress.kubernetes.io/backend-protocol: "GRPC"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: ticketera.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ticketera-gateway
+                port:
+                  number: 50051
