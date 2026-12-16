@@ -1,0 +1,52 @@
+server:
+  port: ${METRICS_PORT:9092}
+
+spring:
+  application:
+    name: pagos-svc
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_PAGOS_DB:pagos_db}}
+    username: ${POSTGRES_USER:ticketera_admin}
+    password: ${POSTGRES_PASSWORD:cambia_esta_clave}
+    hikari:
+      maximum-pool-size: 20
+      connection-timeout: 5000
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:cambia_esta_clave_redis}
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:29092}
+    consumer:
+      group-id: ticketera-pagos
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: ${KAFKA_MAX_POLL_RECORDS:20}
+      key-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+    producer:
+      acks: all
+      retries: 3
+      key-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+      base-path: /actuator
+  metrics:
+    tags:
+      service: pagos
+
+pagos:
+  grpc-port: ${GRPC_PORT:50053}
+  schema-registry-url: ${SCHEMA_REGISTRY_URL:http://localhost:8081}
+  forzar-falla: ${PAGOS_FORZAR_FALLA:}
+  latencia-ms: ${PAGOS_LATENCIA_MS:0}
+  max-concurrent-requests: ${MAX_CONCURRENT_REQUESTS:150}
+  outbox-interval-ms: ${OUTBOX_INTERVAL_MS:500}
+  kafka-concurrency: ${KAFKA_CONCURRENCY:2}
+  redis-addr: ${REDIS_ADDR:}

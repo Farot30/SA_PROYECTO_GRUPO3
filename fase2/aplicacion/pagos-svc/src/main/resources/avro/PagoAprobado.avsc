@@ -1,0 +1,12 @@
+{
+  "type": "record",
+  "name": "PagoAprobado",
+  "namespace": "com.ticketera.eventos",
+  "fields": [
+    { "name": "pagoId",      "type": "string" },
+    { "name": "ordenId",     "type": "string" },
+    { "name": "monto",       "type": { "type": "bytes", "logicalType": "decimal", "precision": 10, "scale": 2 } },
+    { "name": "referencia",  "type": "string" },
+    { "name": "aprobadoEn",  "type": { "type": "long", "logicalType": "timestamp-millis" } }
+  ]
+}
