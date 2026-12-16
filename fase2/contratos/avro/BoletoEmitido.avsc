@@ -1,0 +1,16 @@
+{
+  "type": "record",
+  "name": "BoletoEmitido",
+  "namespace": "com.ticketera.eventos",
+  "fields": [
+    { "name": "boletoId",    "type": "string" },
+    { "name": "ordenId",     "type": "string" },
+    { "name": "eventoId",    "type": "string" },
+    { "name": "asientoId",   "type": "string" },
+    { "name": "fila",        "type": "string" },
+    { "name": "numero",      "type": "int" },
+    { "name": "zonaId",      "type": "string" },
+    { "name": "qrPayload",   "type": "string" },
+    { "name": "emitidoEn",   "type": { "type": "long", "logicalType": "timestamp-millis" } }
+  ]
+}
