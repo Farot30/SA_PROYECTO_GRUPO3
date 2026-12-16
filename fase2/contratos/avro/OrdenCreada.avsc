@@ -1,0 +1,14 @@
+{
+  "type": "record",
+  "name": "OrdenCreada",
+  "namespace": "com.ticketera.eventos",
+  "fields": [
+    { "name": "ordenId",     "type": "string" },
+    { "name": "reservaId",   "type": "string" },
+    { "name": "eventoId",    "type": "string" },
+    { "name": "compradorId", "type": "string" },
+    { "name": "total",       "type": { "type": "bytes", "logicalType": "decimal", "precision": 10, "scale": 2 } },
+    { "name": "metodoPago",  "type": "string", "default": "TARJETA_CREDITO" },
+    { "name": "creadoEn",    "type": { "type": "long", "logicalType": "timestamp-millis" } }
+  ]
+}

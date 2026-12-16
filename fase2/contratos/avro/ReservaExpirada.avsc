@@ -1,0 +1,11 @@
+{
+  "type": "record",
+  "name": "ReservaExpirada",
+  "namespace": "com.ticketera.eventos",
+  "fields": [
+    { "name": "reservaId",   "type": "string" },
+    { "name": "asientoId",   "type": "string" },
+    { "name": "eventoId",    "type": "string" },
+    { "name": "expiradoEn",  "type": { "type": "long", "logicalType": "timestamp-millis" } }
+  ]
+}
