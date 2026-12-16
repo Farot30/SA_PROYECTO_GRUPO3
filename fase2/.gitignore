@@ -32,3 +32,6 @@ definicion/
 out-render.yaml
 Chart.lock
 **/charts/*.tgz
+
+secret-admin.yaml
+
