@@ -1,0 +1,50 @@
+flowchart TB
+    Buyer(["Comprador / k6 Venta Flash"])
+    Keycloak["Keycloak (OIDC / JWKS)<br/>[plataforma:8080]"]
+    Envoy["Envoy Strangler Fig Gateway<br/>[plataforma:50051]<br/>Enrutamiento gRPC método por método"]
+
+    subgraph Aplicacion["Namespace: aplicacion"]
+        Monolito["Monolito Vivo (Go)<br/>Catálogo + Órdenes (Saga) + Notificaciones<br/>gRPC :50051 | Metrics :9090"]
+        Inventario["inventario-svc (Rust / tonic)<br/>Disponibilidad + Reservas + Expiración<br/>gRPC :50052 | Metrics :9091"]
+        Pagos["pagos-svc (Spring Boot / Java 21)<br/>Cobro Idempotente + Resilience4j<br/>gRPC :50053 | Metrics :9092"]
+    end
+
+    subgraph Datos["Namespace: datos (Database per Service)"]
+        PgTicketera[("PostgreSQL: ticketera<br/>(catalogo, ordenes, notificaciones)")]
+        PgInventario[("PostgreSQL: inventario_db<br/>(inventario.asientos, reservas, outbox)")]
+        PgPagos[("PostgreSQL: pagos_db<br/>(pagos.pagos, outbox)")]
+        Redis[("Redis<br/>Idempotencia distribuida")]
+    end
+
+    subgraph Mensajeria["Namespace: plataforma (Strimzi KRaft)"]
+        Kafka["Apache Kafka (KRaft)<br/>orden-creada, pago-aprobado,<br/>pago-rechazado, reserva-creada"]
+        SchemaReg["Schema Registry<br/>Contratos Avro .avsc"]
+    end
+
+    Prom["Prometheus<br/>[observabilidad]<br/>Scrape :9090 / :9091 / :9092"]
+
+    Buyer -->|1. Token JWT| Keycloak
+    Buyer -->|2. gRPC| Envoy
+
+    Envoy -->|ListarEventos, CrearOrden, ConsultarOrden| Monolito
+    Envoy -->|ObtenerDisponibilidad, ReservarAsiento| Inventario
+    Envoy -->|PagosService/*| Pagos
+
+    Monolito -->|gRPC Interno + Deadline + Retry Jitter| Inventario
+    Monolito -->|gRPC + Bulkhead + Circuit Breaker| Pagos
+
+    Monolito --> PgTicketera
+    Inventario --> PgInventario
+    Pagos --> PgPagos
+
+    Monolito --> Redis
+    Pagos --> Redis
+
+    Monolito <-->|Outbox / Consumers Avro| Kafka
+    Inventario -->|Outbox Avro| Kafka
+    Pagos <-->|Outbox / Consumer Avro| Kafka
+    Kafka --- SchemaReg
+
+    Prom -.->|"/metrics"| Monolito
+    Prom -.->|"/metrics"| Inventario
+    Prom -.->|"/actuator/prometheus"| Pagos
