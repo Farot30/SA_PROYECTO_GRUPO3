@@ -1,0 +1,150 @@
+<mxfile host="Electron">
+  <diagram name="Página-1" id="E3NTrnb2MXFtVDY_pUNf">
+    <mxGraphModel dx="856" dy="577" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-3" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Git push /PR" vertex="1">
+          <mxGeometry height="60" width="120" x="310" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-8" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Checkout" vertex="1">
+          <mxGeometry height="60" width="120" x="310" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-9" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-6" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-5" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Test Go: go test + go build" vertex="1">
+          <mxGeometry height="60" width="120" x="310" y="360" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-10" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-6" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Test Rust: cargo test --locked" vertex="1">
+          <mxGeometry height="60" width="120" x="310" y="510" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-12" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-7" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Test Java: mvn test + package" vertex="1">
+          <mxGeometry height="60" width="120" x="310" y="640" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-17" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-16">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-18" connectable="0" parent="EJ2yhxzEZ3PVuTSnp1s4-17" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="Si" vertex="1">
+          <mxGeometry relative="1" x="0.1931" y="2" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-11" parent="1" style="rhombus;whiteSpace=wrap;html=1;shapeInside=1;" value="¿REGISTRY definido?" vertex="1">
+          <mxGeometry height="130" width="130" x="305" y="770" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-20" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-19">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-13" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="skip build" vertex="1">
+          <mxGeometry height="40" width="96" x="414" y="990" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-14" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.422;entryY=-0.047;entryDx=0;entryDy=0;entryPerimeter=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-15" connectable="0" parent="EJ2yhxzEZ3PVuTSnp1s4-14" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="NO" vertex="1">
+          <mxGeometry relative="1" x="0.2217" y="-3" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-21" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-16" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-19">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-16" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Kaniko build &amp;amp; push 3 imagenes con tag commit SHA" vertex="1">
+          <mxGeometry height="60" width="120" x="190" y="980" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-23" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-19" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-22">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-19" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Helm lint + template" vertex="1">
+          <mxGeometry height="60" width="120" x="310" y="1160" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-25" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-22" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-24">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-28" connectable="0" parent="EJ2yhxzEZ3PVuTSnp1s4-25" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="dev/staging" vertex="1">
+          <mxGeometry relative="1" x="0.5" y="-5" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-29" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-22" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-26">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-30" connectable="0" parent="EJ2yhxzEZ3PVuTSnp1s4-29" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="none" vertex="1">
+          <mxGeometry relative="1" x="0.3294" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-22" parent="1" style="rhombus;whiteSpace=wrap;html=1;shapeInside=1;" value="¿DEPLOY_ENV?" vertex="1">
+          <mxGeometry height="120" width="120" x="310" y="1280" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-32" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-24" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-31">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-24" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="helm upgrade --install" vertex="1">
+          <mxGeometry height="60" width="120" x="414" y="1460" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-37" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-26" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-35">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-26" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="skip deploy" vertex="1">
+          <mxGeometry height="60" width="120" x="200" y="1460" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-34" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-31" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-33">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-31" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Verify: helm history" vertex="1">
+          <mxGeometry height="60" width="120" x="414" y="1620" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-36" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-33" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-35">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="474" y="1850" />
+              <mxPoint x="260" y="1850" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-38" connectable="0" parent="EJ2yhxzEZ3PVuTSnp1s4-36" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="Si" vertex="1">
+          <mxGeometry relative="1" x="0.068" y="3" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-40" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-33" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-39">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-41" connectable="0" parent="EJ2yhxzEZ3PVuTSnp1s4-40" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="No" vertex="1">
+          <mxGeometry relative="1" x="0.0364" y="-2" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-33" parent="1" style="rhombus;whiteSpace=wrap;html=1;shapeInside=1;" value="¿Pods ready?" vertex="1">
+          <mxGeometry height="100" width="100" x="424" y="1730" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-35" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="pipeline ok" vertex="1">
+          <mxGeometry height="40" width="120" x="200" y="1910" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-43" edge="1" parent="1" source="EJ2yhxzEZ3PVuTSnp1s4-39" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="EJ2yhxzEZ3PVuTSnp1s4-42">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-39" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="helm rollback" vertex="1">
+          <mxGeometry height="40" width="120" x="424" y="1930" as="geometry" />
+        </mxCell>
+        <mxCell id="EJ2yhxzEZ3PVuTSnp1s4-42" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Pipeline con rollback" vertex="1">
+          <mxGeometry height="40" width="120" x="424" y="2050" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
