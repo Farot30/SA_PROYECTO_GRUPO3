@@ -1,0 +1,4 @@
+global:
+  registry: ""          # ej: ghcr.io/org  (dejar vacio hasta acordar registry)
+  imageTag: "dev"       # se sobreescribe con el commit SHA en CI
+  namespace: aplicacion
