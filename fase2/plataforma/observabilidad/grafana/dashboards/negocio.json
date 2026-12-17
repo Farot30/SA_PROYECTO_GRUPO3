@@ -1,0 +1,49 @@
+{
+  "uid": "ticketera-negocio",
+  "title": "Ticketera - Negocio (ventas y asientos)",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Asientos vendidos",
+      "gridPos": {"x":0,"y":0,"w":8,"h":6},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "targets": [
+        {"expr":"sum({__name__=~\".*asientos.*vendidos.*\"})","legendFormat":"vendidos"}
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Asientos disponibles",
+      "gridPos": {"x":8,"y":0,"w":8,"h":6},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "targets": [
+        {"expr":"sum({__name__=~\".*asientos.*disponibles.*\"})","legendFormat":"disponibles"}
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Ventas por minuto",
+      "gridPos": {"x":0,"y":6,"w":16,"h":8},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "targets": [
+        {"expr":"sum(rate({__name__=~\".*ventas.*total.*\"}[1m])) * 60","legendFormat":"ventas/min"}
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Asientos disponibles en el tiempo",
+      "gridPos": {"x":0,"y":14,"w":16,"h":8},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "targets": [
+        {"expr":"sum({__name__=~\".*asientos.*disponibles.*\"})","legendFormat":"disponibles"}
+      ]
+    }
+  ]
+}

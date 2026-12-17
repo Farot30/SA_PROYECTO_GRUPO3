@@ -15,19 +15,19 @@ data:
       - job_name: 'monolito'
         metrics_path: /metrics
         static_configs:
-          - targets: ['ticketera-monolito.aplicacion.svc.cluster.local:9090']
+          - targets: ['monolito.aplicacion.svc.cluster.local:9090']
 
       - job_name: 'inventario'
         metrics_path: /metrics
         static_configs:
-          - targets: ['ticketera-inventario.aplicacion.svc.cluster.local:9091']
+          - targets: ['inventario-svc.aplicacion.svc.cluster.local:9091']
 
       - job_name: 'pagos'
         metrics_path: /actuator/prometheus
         static_configs:
-          - targets: ['ticketera-pagos.aplicacion.svc.cluster.local:9092']
+          - targets: ['pagos-svc.aplicacion.svc.cluster.local:9092']
 
       # TODO (I1): desplegar kafka-exporter o Strimzi Kafka Exporter y descomentar.
       # - job_name: 'kafka-exporter'
       #   static_configs:
-      #     - targets: ['kafka-exporter.datos.svc.cluster.local:9308']
+      #     - targets: ['ticketera-kafka-kafka-exporter.plataforma.svc.cluster.local:9404']

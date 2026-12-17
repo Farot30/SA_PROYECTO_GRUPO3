@@ -19,7 +19,9 @@ definicion/
 **/target/
 **/*.jar
 
-# Imágenes/build outputs locales
+# Imágenes Docker exportadas y outputs locales
+/prometheus.tar
+*.tar
 **/build/
 **/dist/
 

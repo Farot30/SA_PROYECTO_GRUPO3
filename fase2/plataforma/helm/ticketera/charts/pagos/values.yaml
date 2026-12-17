@@ -56,3 +56,4 @@ securityContext:
       - ALL
   seccompProfile:
     type: RuntimeDefault
+fullnameOverride: pagos-svc
