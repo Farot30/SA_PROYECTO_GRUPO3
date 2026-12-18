@@ -3,9 +3,9 @@
 Guía consolidada para desplegar paso a paso los componentes de la **Fase 2** sobre Kubernetes (`kubeadm` o `kind` para pruebas locales).
 
 > **Estado actual del repositorio:**
-> - **Plataforma e Infraestructura (`fase2/plataforma/`):** completa y lista para aplicar con `kubectl`.
+> - **Plataforma e Infraestructura (`fase2/plataforma/`):** completa (incluye manifiestos K8s, Strimzi, Envoy, `helm/`, `jenkins/`, `observabilidad/` y `pruebas-carga/`).
 > - **Aplicación (`fase2/aplicacion/`):** contiene el código fuente, `Dockerfile`s, scripts SQL y pruebas unitarias de `monolito`, `inventario-svc` y `pagos-svc`.
-> - **Operación (`Helm`, `Jenkins`, `Prometheus`, `Grafana`):** pendiente de integración por el **Integrante 3**; los microservicios de `aplicacion` se despliegan mediante esos charts de Helm.
+> - **Documentación Técnica consolidada:** [`fase2/docs/documento-tecnico.md`](docs/documento-tecnico.md) (índice, introducción, diagramas, ADRs, enlace al reporte de venta flash, runbook y conclusiones).
 
 ---
 
