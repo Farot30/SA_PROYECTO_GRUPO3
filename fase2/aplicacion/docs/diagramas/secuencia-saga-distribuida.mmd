@@ -1,0 +1,52 @@
+sequenceDiagram
+    autonumber
+    actor C as Comprador
+    participant E as Envoy Gateway
+    participant I as inventario-svc (Rust)
+    participant M as Monolito / Órdenes (Go)
+    participant K as Kafka (Strimzi KRaft)
+    participant P as pagos-svc (Spring Boot)
+
+    Note over C,P: Escenario 1: Flujo Exitoso (Compra y Emisión de Boleto QR)
+    C->>E: ReservarAsiento(evt, asiento, usr)
+    E->>I: ReservarAsiento (gRPC :50052)
+    I->>I: UPDATE inventario.asientos WHERE version=$v<br/>+ INSERT reserva + outbox(ReservaCreada)
+    I-->>C: reserva_id (ACTIVA, 10 min)
+
+    C->>E: CrearOrden(reserva_id, usr, TARJETA_CREDITO)
+    E->>M: CrearOrden (gRPC :50051)
+    M->>I: ValidarReservaActiva (deadline 1.5s, retry jitter)
+    I-->>M: ReservaDetalleResponse
+    M->>M: INSERT orden(PENDIENTE_PAGO) + outbox(OrdenCreada)
+    M-->>C: orden_id (PENDIENTE_PAGO)
+    M->>K: Publica OrdenCreada (Avro)
+
+    K->>P: Consume OrdenCreada (backpressure max.poll=20)
+    P->>P: Redis SET NX (idempotencia) + INSERT pagos + outbox(PagoAprobado)
+    P->>K: Publica PagoAprobado (Avro)
+
+    K->>M: Consume PagoAprobado (semáforo maxInflight=32)
+    M->>I: ConfirmarVentaAsiento (deadline 2s, retry jitter)
+    I-->>M: OK (VENDIDO)
+    M->>M: Notificaciones.EmitirBoleto(QR) + Orden COMPLETADA
+
+    Note over C,P: Escenario 2: Pago Fallido y Compensación Distribuida
+    K->>P: Consume OrdenCreada (TARJETA_SIN_FONDOS)
+    P->>P: INSERT pagos(RECHAZADO) + outbox(PagoRechazado)
+    P->>K: Publica PagoRechazado (FONDOS_INSUFICIENTES)
+    K->>M: Consume PagoRechazado
+    M->>M: Orden.Cancelar(FONDOS_INSUFICIENTES)
+    M->>I: LiberarAsiento (deadline 2s, retry jitter)
+    I->>I: UPDATE asientos SET estado='DISPONIBLE'
+    I-->>M: OK (DISPONIBLE)
+
+    Note over C,P: Escenario 3: Timeout / Circuit Breaker Abierto en Pagos
+    M->>P: ProcesarPago (Bulkhead=20, CB=5 fallos, Deadline=3s)
+    P--xM: Timeout / 5xx (Circuito pasa a OPEN 15s)
+    M->>M: Orden queda en PENDIENTE_PAGO (no bloquea Catálogo ni Inventario)
+    loop Worker Compensación Timeout (cada 10s, TTL 30s)
+        M->>M: Detecta orden PENDIENTE_PAGO vencida
+        M->>M: Orden.Cancelar("TIMEOUT")
+        M->>I: LiberarAsiento (retry jitter)
+        I-->>M: Asiento liberado -> DISPONIBLE
+    end

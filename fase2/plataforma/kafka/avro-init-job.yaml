@@ -1,0 +1,73 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: avro-schema-init
+  namespace: plataforma
+  labels:
+    app: avro-schema-init
+    app.kubernetes.io/part-of: ticketera-fase2
+spec:
+  backoffLimit: 5
+  template:
+    metadata:
+      labels:
+        app: avro-schema-init
+        app.kubernetes.io/part-of: ticketera-fase2
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+        - name: avro-init
+          image: python:3.12-alpine
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-c"]
+          args:
+            - |
+              import glob, json, os, urllib.request
+
+              base = "http://schema-registry.plataforma.svc.cluster.local:8081"
+              headers = {"Content-Type": "application/vnd.schemaregistry.v1+json"}
+
+              for path in sorted(glob.glob("/avro/*.avsc")):
+                  name = os.path.splitext(os.path.basename(path))[0]
+                  subject = f"{name}-value"
+                  print(f"Registrando {subject} en compatibilidad BACKWARD...")
+
+                  cfg_req = urllib.request.Request(
+                      f"{base}/config/{subject}",
+                      data=json.dumps({"compatibility": "BACKWARD"}).encode(),
+                      headers=headers,
+                      method="PUT",
+                  )
+                  with urllib.request.urlopen(cfg_req, timeout=10) as resp:
+                      resp.read()
+
+                  with open(path, "r", encoding="utf-8") as fh:
+                      schema_str = fh.read()
+
+                  ver_req = urllib.request.Request(
+                      f"{base}/subjects/{subject}/versions",
+                      data=json.dumps({"schema": schema_str}).encode(),
+                      headers=headers,
+                      method="POST",
+                  )
+                  with urllib.request.urlopen(ver_req, timeout=10) as resp:
+                      print(f"  OK {subject}: {resp.read().decode()}")
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+          volumeMounts:
+            - name: avro-schemas
+              mountPath: /avro
+              readOnly: true
+      volumes:
+        - name: avro-schemas
+          configMap:
+            name: ticketera-avro-schemas

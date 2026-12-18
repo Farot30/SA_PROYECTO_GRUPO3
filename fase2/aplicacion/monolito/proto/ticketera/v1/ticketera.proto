@@ -1,0 +1,184 @@
+syntax = "proto3";
+
+package ticketera.v1;
+
+option go_package = "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/gen/ticketera/v1;ticketerav1";
+option java_multiple_files = true;
+option java_package = "com.ticketera.v1";
+option java_outer_classname = "TicketeraProto";
+
+// TicketeraService expone los contratos gRPC públicos para la variante
+// de Estadio con Asientos Numerados. Envoy enruta método por método
+// entre el Monolito (ListarEventos, CrearOrden, ConsultarOrden) y el
+// microservicio de Inventario (ObtenerDisponibilidad, ReservarAsiento).
+service TicketeraService {
+  rpc ListarEventos(ListarEventosRequest) returns (ListarEventosResponse);
+  rpc ObtenerDisponibilidad(ObtenerDisponibilidadRequest) returns (ObtenerDisponibilidadResponse);
+  rpc ReservarAsiento(ReservarAsientoRequest) returns (ReservarAsientoResponse);
+  rpc CrearOrden(CrearOrdenRequest) returns (CrearOrdenResponse);
+  rpc ConsultarOrden(ConsultarOrdenRequest) returns (ConsultarOrdenResponse);
+}
+
+// InventarioInternalService expone las operaciones internas entre Órdenes (Monolito)
+// y el microservicio de Inventario para coordinar la Saga distribuida.
+service InventarioInternalService {
+  rpc ValidarReservaActiva(ValidarReservaActivaRequest) returns (ReservaDetalleResponse);
+  rpc ObtenerReserva(ObtenerReservaRequest) returns (ReservaDetalleResponse);
+  rpc ConfirmarVentaAsiento(ConfirmarVentaAsientoRequest) returns (OperacionInventarioResponse);
+  rpc LiberarAsiento(LiberarAsientoRequest) returns (OperacionInventarioResponse);
+}
+
+// PagosService expone el contrato gRPC del microservicio de Pagos
+// (además del flujo asíncrono vía Kafka OrdenCreada -> PagoAprobado/PagoRechazado).
+service PagosService {
+  rpc ProcesarPago(ProcesarPagoRequest) returns (ProcesarPagoResponse);
+  rpc ConsultarPago(ConsultarPagoRequest) returns (ConsultarPagoResponse);
+}
+
+message Zona {
+  string zona_id = 1;
+  string nombre = 2;
+  double precio = 3;
+}
+
+message Evento {
+  string evento_id = 1;
+  string nombre = 2;
+  string lugar = 3;
+  string fecha_iso = 4;
+  repeated Zona zonas = 5;
+}
+
+message ListarEventosRequest {}
+
+message ListarEventosResponse {
+  repeated Evento eventos = 1;
+}
+
+message ObtenerDisponibilidadRequest {
+  string evento_id = 1;
+}
+
+message Asiento {
+  string asiento_id = 1;
+  string zona_id = 2;
+  string fila = 3;      // Ej: "A", "B"
+  int32 numero = 4;     // Ej: 1, 2, 15
+  double precio = 5;
+  string estado = 6;    // DISPONIBLE, RESERVADO, VENDIDO
+}
+
+message ObtenerDisponibilidadResponse {
+  string evento_id = 1;
+  repeated Asiento asientos = 2;
+}
+
+message ReservarAsientoRequest {
+  string evento_id = 1;
+  string asiento_id = 2;
+  string usuario_id = 3;
+}
+
+message ReservarAsientoResponse {
+  string reserva_id = 1;
+  string asiento_id = 2;
+  string estado = 3;
+  string expira_en_iso = 4;
+}
+
+message CrearOrdenRequest {
+  string reserva_id = 1;
+  string usuario_id = 2;
+  string metodo_pago = 3; // Ej: "TARJETA_CREDITO", "TARJETA_SIN_FONDOS"
+}
+
+message CrearOrdenResponse {
+  string orden_id = 1;
+  string estado = 2;      // PENDIENTE_PAGO, COMPLETADA, CANCELADA
+  double total = 3;
+}
+
+message ConsultarOrdenRequest {
+  string orden_id = 1;
+}
+
+message ConsultarOrdenResponse {
+  string orden_id = 1;
+  string reserva_id = 2;
+  string evento_id = 3;
+  string asiento_id = 4;
+  string usuario_id = 5;
+  string estado = 6;
+  double total = 7;
+  string motivo_rechazo = 8;
+  string boleto_qr = 9;
+}
+
+// --- Mensajes internos de Inventario ---
+
+message ValidarReservaActivaRequest {
+  string reserva_id = 1;
+}
+
+message ObtenerReservaRequest {
+  string reserva_id = 1;
+}
+
+message ReservaDetalleResponse {
+  string reserva_id = 1;
+  string evento_id = 2;
+  string asiento_id = 3;
+  string zona_id = 4;
+  string fila = 5;
+  int32 numero = 6;
+  double precio = 7;
+  string usuario_id = 8;
+  string estado = 9;
+  string expira_en_iso = 10;
+}
+
+message ConfirmarVentaAsientoRequest {
+  string reserva_id = 1;
+  string asiento_id = 2;
+}
+
+message LiberarAsientoRequest {
+  string reserva_id = 1;
+  string asiento_id = 2;
+}
+
+message OperacionInventarioResponse {
+  bool ok = 1;
+  string estado_asiento = 2;
+}
+
+// --- Mensajes de PagosService ---
+
+message ProcesarPagoRequest {
+  string orden_id = 1;
+  double monto = 2;
+  string metodo_pago = 3;
+  string idempotency_key = 4;
+}
+
+message ProcesarPagoResponse {
+  string pago_id = 1;
+  string orden_id = 2;
+  string estado = 3;        // APROBADO, RECHAZADO
+  string motivo_rechazo = 4;
+  string referencia = 5;
+}
+
+message ConsultarPagoRequest {
+  string orden_id = 1;
+}
+
+message ConsultarPagoResponse {
+  string pago_id = 1;
+  string orden_id = 2;
+  double monto = 3;
+  string metodo_pago = 4;
+  string estado = 5;
+  string motivo_rechazo = 6;
+  string referencia = 7;
+}

@@ -1,0 +1,11 @@
+{
+  "type": "record",
+  "name": "PagoRechazado",
+  "namespace": "com.ticketera.eventos",
+  "fields": [
+    { "name": "pagoId",      "type": "string" },
+    { "name": "ordenId",     "type": "string" },
+    { "name": "motivo",      "type": { "type": "enum", "name": "MotivoRechazo", "symbols": ["FONDOS_INSUFICIENTES", "TARJETA_RECHAZADA", "ERROR_PROVEEDOR", "TIMEOUT"] } },
+    { "name": "rechazadoEn", "type": { "type": "long", "logicalType": "timestamp-millis" } }
+  ]
+}

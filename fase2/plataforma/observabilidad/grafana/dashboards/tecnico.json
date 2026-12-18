@@ -1,0 +1,75 @@
+{
+  "uid": "ticketera-tecnico",
+  "title": "Ticketera - Tecnico (RED + HPA + Kafka lag)",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Tasa de peticiones (RED) por job",
+      "gridPos": {"x":0,"y":0,"w":12,"h":8},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "targets": [
+        {"expr":"sum by (job) (rate(http_requests_total[1m]))","legendFormat":"{{job}} http_requests_total"},
+        {"expr":"sum by (job) (rate(http_server_requests_seconds_count[1m]))","legendFormat":"{{job}} spring"},
+        {"expr":"sum by (job) (rate(http_request_duration_seconds_count[1m]))","legendFormat":"{{job}} hist_count"}
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Errores 5xx",
+      "gridPos": {"x":12,"y":0,"w":12,"h":8},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "targets": [
+        {"expr":"sum by (job) (rate(http_requests_total{status=~\"5..\"}[1m]))","legendFormat":"{{job}}"},
+        {"expr":"sum by (job) (rate(http_server_requests_seconds_count{status=~\"5..\"}[1m]))","legendFormat":"{{job}} spring"}
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Latencia p50/p95/p99 (histogramas)",
+      "gridPos": {"x":0,"y":8,"w":12,"h":8},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "targets": [
+        {"expr":"histogram_quantile(0.50, sum by (le, job) (rate(http_request_duration_seconds_bucket[1m])))","legendFormat":"p50 {{job}}"},
+        {"expr":"histogram_quantile(0.95, sum by (le, job) (rate(http_request_duration_seconds_bucket[1m])))","legendFormat":"p95 {{job}}"},
+        {"expr":"histogram_quantile(0.99, sum by (le, job) (rate(http_request_duration_seconds_bucket[1m])))","legendFormat":"p99 {{job}}"},
+        {"expr":"histogram_quantile(0.95, sum by (le, job) (rate(http_server_requests_seconds_bucket[1m])))","legendFormat":"p95 spring {{job}}"}
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Replicas HPA (requiere kube-state-metrics)",
+      "gridPos": {"x":12,"y":8,"w":12,"h":8},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "targets": [
+        {"expr":"kube_horizontalpodautoscaler_status_current_replicas","legendFormat":"{{horizontalpodautoscaler}}"}
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Kafka consumer lag (kafka-exporter)",
+      "gridPos": {"x":0,"y":16,"w":12,"h":8},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "targets": [
+        {"expr":"sum by (consumergroup) (kafka_consumergroup_lag)","legendFormat":"{{consumergroup}}"}
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Pod restarts (requiere kube-state-metrics)",
+      "gridPos": {"x":12,"y":16,"w":12,"h":8},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "targets": [
+        {"expr":"sum by (pod) (kube_pod_container_status_restarts_total)","legendFormat":"{{pod}}"}
+      ]
+    }
+  ]
+}

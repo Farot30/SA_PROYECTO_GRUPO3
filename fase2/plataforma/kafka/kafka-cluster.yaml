@@ -1,0 +1,55 @@
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: ticketera-kafka
+  namespace: plataforma
+  labels:
+    app.kubernetes.io/part-of: ticketera-fase2
+spec:
+  kafka:
+    listeners:
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+      - name: tls
+        port: 9093
+        type: internal
+        tls: true
+    config:
+      offsets.topic.replication.factor: 3
+      transaction.state.log.replication.factor: 3
+      transaction.state.log.min.isr: 2
+      default.replication.factor: 3
+      min.insync.replicas: 2
+      auto.create.topics.enable: false
+  kafkaExporter:
+    resources:
+      requests:
+        cpu: "50m"
+        memory: "128Mi"
+      limits:
+        cpu: "250m"
+        memory: "256Mi"
+  entityOperator:
+    topicOperator:
+      resources:
+        requests:
+          cpu: "50m"
+          memory: "128Mi"
+        limits:
+          cpu: "250m"
+          memory: "256Mi"
+    userOperator:
+      livenessProbe:
+        initialDelaySeconds: 30
+        timeoutSeconds: 10
+        periodSeconds: 10
+        failureThreshold: 6
+      resources:
+        requests:
+          cpu: "100m"
+          memory: "256Mi"
+        limits:
+          cpu: "500m"
+          memory: "512Mi"

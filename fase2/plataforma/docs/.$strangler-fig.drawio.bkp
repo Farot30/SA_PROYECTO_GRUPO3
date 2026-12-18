@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" agent="Antigravity" version="24.7.17">
+  <diagram id="strangler-fig-g3" name="Strangler Fig - Antes y Despues">
+    <mxGraphModel dx="1800" dy="1100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1720" pageHeight="960" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- ANTES: Fase 1 -->
+        <mxCell id="antes_box" value="&lt;b&gt;ANTES — Fase 1 (Monolito Modular en Docker Compose)&lt;/b&gt;" style="rounded=1;arcSize=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;dashed=1;dashPattern=8 4;strokeColor=#666666;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="40" y="40" width="520" height="860" as="geometry"/>
+        </mxCell>
+        <mxCell id="c1" value="&lt;b&gt;Cliente gRPC&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;ticketera.v1.TicketeraService&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="150" y="110" width="300" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="m1" value="&lt;b&gt;Monolito Go (:50051)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:11px'&gt;Catálogo + Inventario + Pagos +&lt;br&gt;Órdenes (Saga) + Notificaciones&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#85BBF0;strokeColor=#5D82A8;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="120" y="270" width="360" height="140" as="geometry"/>
+        </mxCell>
+        <mxCell id="db1" value="&lt;b&gt;PostgreSQL Único&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;BD: ticketera&lt;br&gt;(5 esquemas compartidos)&lt;/font&gt;" style="shape=cylinder3;boundedLbl=1;size=12;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="90" y="540" width="200" height="140" as="geometry"/>
+        </mxCell>
+        <mxCell id="r1" value="&lt;b&gt;Redis&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Locks e idempotencia&lt;/font&gt;" style="shape=cylinder3;boundedLbl=1;size=12;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="330" y="540" width="180" height="140" as="geometry"/>
+        </mxCell>
+        <mxCell id="ae1" value=":50051" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=11;" edge="1" parent="1" source="c1" target="m1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ae2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="m1" target="db1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ae3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="m1" target="r1"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <!-- DESPUES: Fase 2 -->
+        <mxCell id="despues_box" value="&lt;b&gt;DESPUÉS — Fase 2 (Patrón Strangler Fig en Kubernetes)&lt;/b&gt;" style="rounded=1;arcSize=1;whiteSpace=wrap;html=1;fillColor=none;dashed=1;dashPattern=8 4;strokeColor=#0B4884;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=12;spacingTop=8;fontSize=13;fontColor=#0B4884;" vertex="1" parent="1">
+          <mxGeometry x="620" y="40" width="1060" height="860" as="geometry"/>
+        </mxCell>
+        <mxCell id="c2" value="&lt;b&gt;Cliente gRPC (sin cambios de contrato)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;ticketera.v1.TicketeraService&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="960" y="95" width="360" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="gw" value="&lt;b&gt;Fachada Strangler Fig — Envoy Gateway&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;ticketera-gateway (:30051 -&gt; :50051) · 2 réplicas · Enrutamiento método por método&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="860" y="210" width="560" height="75" as="geometry"/>
+        </mxCell>
+
+        <!-- Servicios -->
+        <mxCell id="inv" value="&lt;b&gt;Microservicio Inventario&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;gRPC :50052 · Lenguaje independiente&lt;br&gt;ObtenerDisponibilidad, ReservarAsiento&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="660" y="390" width="280" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="m2" value="&lt;b&gt;Monolito Vivo (Go)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;gRPC :50051 · Catálogo + Órdenes + Notif&lt;br&gt;ListarEventos, CrearOrden, ConsultarOrden&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#85BBF0;strokeColor=#5D82A8;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="390" width="290" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="pag" value="&lt;b&gt;Microservicio Pagos&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;gRPC :50053 · Lenguaje independiente&lt;br&gt;PagosService/* + Compensación&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1350" y="390" width="280" height="100" as="geometry"/>
+        </mxCell>
+
+        <!-- Bases de datos propias -->
+        <mxCell id="db_inv" value="&lt;b&gt;PostgreSQL&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;BD: inventario_db&lt;br&gt;+ Redis (locks TTL)&lt;/font&gt;" style="shape=cylinder3;boundedLbl=1;size=12;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="700" y="560" width="200" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="db_mono" value="&lt;b&gt;PostgreSQL&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;BD: ticketera&lt;br&gt;(solo catálogo/órdenes/notif)&lt;/font&gt;" style="shape=cylinder3;boundedLbl=1;size=12;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1045" y="560" width="200" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="db_pag" value="&lt;b&gt;PostgreSQL&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;BD: pagos_db&lt;/font&gt;" style="shape=cylinder3;boundedLbl=1;size=12;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1390" y="560" width="200" height="120" as="geometry"/>
+        </mxCell>
+
+        <!-- Bus de eventos -->
+        <mxCell id="kafka" value="&lt;b&gt;Strimzi Kafka (KRaft) + Schema Registry (Avro)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Tópicos: reserva-creada · orden-creada · pago-aprobado · pago-rechazado · boleto-emitido · reserva-expirada&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="660" y="760" width="970" height="90" as="geometry"/>
+        </mxCell>
+
+        <!-- Conexiones Despues -->
+        <mxCell id="de1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="c2" target="gw"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="de2" value="ObtenerDisponibilidad / ReservarAsiento" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;" edge="1" parent="1" source="gw" target="inv"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="de3" value="ListarEventos / CrearOrden / ConsultarOrden" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;" edge="1" parent="1" source="gw" target="m2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="de4" value="PagosService/*" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;" edge="1" parent="1" source="gw" target="pag"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="de5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="inv" target="db_inv"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="de6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="m2" target="db_mono"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="de7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="pag" target="db_pag"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="de8" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;" edge="1" parent="1" source="inv" target="kafka"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="de9" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;" edge="1" parent="1" source="m2" target="kafka"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="de10" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;" edge="1" parent="1" source="pag" target="kafka"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

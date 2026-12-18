@@ -1,0 +1,134 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: envoy-strangler-config
+  namespace: plataforma
+  labels:
+    app: envoy-gateway
+    app.kubernetes.io/part-of: ticketera-fase2
+data:
+  envoy.yaml: |
+    admin:
+      address:
+        socket_address:
+          address: 0.0.0.0
+          port_value: 9901
+
+    static_resources:
+      listeners:
+        - name: grpc_strangler_listener
+          address:
+            socket_address:
+              address: 0.0.0.0
+              port_value: 50051
+          filter_chains:
+            - filters:
+                - name: envoy.filters.network.http_connection_manager
+                  typed_config:
+                    "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                    stat_prefix: grpc_strangler
+                    codec_type: AUTO
+                    route_config:
+                      name: ticketera_grpc_routes
+                      virtual_hosts:
+                        - name: ticketera_services
+                          domains: ["*"]
+                          routes:
+                            # Metodos extraidos al microservicio de Inventario
+                            - match:
+                                path: "/ticketera.v1.TicketeraService/ObtenerDisponibilidad"
+                              route:
+                                cluster: inventario_service
+                                timeout: 5s
+                            - match:
+                                path: "/ticketera.v1.TicketeraService/ReservarAsiento"
+                              route:
+                                cluster: inventario_service
+                                timeout: 5s
+                            # Metodos que permanecen en el monolito vivo
+                            - match:
+                                path: "/ticketera.v1.TicketeraService/ListarEventos"
+                              route:
+                                cluster: monolito_service
+                                timeout: 5s
+                            - match:
+                                path: "/ticketera.v1.TicketeraService/CrearOrden"
+                              route:
+                                cluster: monolito_service
+                                timeout: 10s
+                            - match:
+                                path: "/ticketera.v1.TicketeraService/ConsultarOrden"
+                              route:
+                                cluster: monolito_service
+                                timeout: 5s
+                            # Rutas directas al microservicio de Pagos
+                            - match:
+                                prefix: "/ticketera.v1.PagosService/"
+                              route:
+                                cluster: pagos_service
+                                timeout: 5s
+                            # Fallback al monolito para cualquier otro metodo
+                            - match:
+                                prefix: "/"
+                              route:
+                                cluster: monolito_service
+                                timeout: 5s
+                    http_filters:
+                      - name: envoy.filters.http.router
+                        typed_config:
+                          "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+
+      clusters:
+        - name: monolito_service
+          type: STRICT_DNS
+          lb_policy: ROUND_ROBIN
+          typed_extension_protocol_options:
+            envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+              "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+              explicit_http_config:
+                http2_protocol_options: {}
+          load_assignment:
+            cluster_name: monolito_service
+            endpoints:
+              - lb_endpoints:
+                  - endpoint:
+                      address:
+                        socket_address:
+                          address: monolito.aplicacion.svc.cluster.local
+                          port_value: 50051
+
+        - name: inventario_service
+          type: STRICT_DNS
+          lb_policy: ROUND_ROBIN
+          typed_extension_protocol_options:
+            envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+              "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+              explicit_http_config:
+                http2_protocol_options: {}
+          load_assignment:
+            cluster_name: inventario_service
+            endpoints:
+              - lb_endpoints:
+                  - endpoint:
+                      address:
+                        socket_address:
+                          address: inventario-svc.aplicacion.svc.cluster.local
+                          port_value: 50052
+
+        - name: pagos_service
+          type: STRICT_DNS
+          lb_policy: ROUND_ROBIN
+          typed_extension_protocol_options:
+            envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+              "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+              explicit_http_config:
+                http2_protocol_options: {}
+          load_assignment:
+            cluster_name: pagos_service
+            endpoints:
+              - lb_endpoints:
+                  - endpoint:
+                      address:
+                        socket_address:
+                          address: pagos-svc.aplicacion.svc.cluster.local
+                          port_value: 50053

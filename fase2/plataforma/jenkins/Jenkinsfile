@@ -1,0 +1,112 @@
+﻿pipeline {
+  agent {
+    kubernetes {
+      yamlFile 'plataforma/jenkins/agent-pod.yaml'
+    }
+  }
+  parameters {
+    string(name: 'REGISTRY', defaultValue: '', description: 'Prefijo de registry, ej. ghcr.io/org. Vacio = no build/push.')
+    string(name: 'IMAGE_TAG', defaultValue: '', description: 'Tag de imagen. Vacio = GIT_COMMIT_SHORT.')
+    choice(name: 'DEPLOY_ENV', choices: ['none', 'dev', 'staging'], description: 'Entorno a desplegar. none = no deploy.')
+    string(name: 'HELM_RELEASE', defaultValue: 'ticketera', description: 'Nombre de release Helm.')
+    string(name: 'HELM_NAMESPACE', defaultValue: 'aplicacion', description: 'Namespace de Helm.')
+  }
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+        container('git') {
+          sh 'git rev-parse --short HEAD > .git_short'
+        }
+        script {
+          env.GIT_COMMIT_SHORT = readFile('.git_short').trim()
+          env.IMAGE_TAG_EFFECTIVE = params.IMAGE_TAG ?: env.GIT_COMMIT_SHORT
+        }
+      }
+    }
+    stage('Test Go') {
+      steps {
+        container('golang') {
+          dir('aplicacion/monolito') {
+            sh 'go test ./...'
+            sh 'go build ./cmd/monolito'
+          }
+        }
+      }
+    }
+    stage('Test Rust') {
+      steps {
+        container('rust') {
+          dir('aplicacion/inventario-svc') {
+            sh 'cargo test --locked'
+          }
+        }
+      }
+    }
+    stage('Test Java') {
+      steps {
+        container('maven') {
+          dir('aplicacion/pagos-svc') {
+            sh 'mvn -B test'
+            sh 'mvn -B -DskipTests package'
+          }
+        }
+      }
+    }
+    stage('Build & Push Images') {
+      when { expression { params.REGISTRY != '' } }
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'registry-creds', usernameVariable: 'REGISTRY_CREDS_USR', passwordVariable: 'REGISTRY_CREDS_PSW')]) {
+          container('kaniko') {
+            sh '''
+              mkdir -p /kaniko/.docker
+              AUTH=$(printf "%s:%s" "$REGISTRY_CREDS_USR" "$REGISTRY_CREDS_PSW" | base64 | tr -d "\\n")
+              printf '{"auths":{"%s":{"auth":"%s"}}}' "$REGISTRY" "$AUTH" > /kaniko/.docker/config.json
+            '''
+            sh '/kaniko/executor --context=. --dockerfile=aplicacion/monolito/Dockerfile --destination=${REGISTRY}/monolito:${IMAGE_TAG_EFFECTIVE}'
+            sh '/kaniko/executor --context=. --dockerfile=aplicacion/inventario-svc/Dockerfile --destination=${REGISTRY}/inventario:${IMAGE_TAG_EFFECTIVE}'
+            sh '/kaniko/executor --context=. --dockerfile=aplicacion/pagos-svc/Dockerfile --destination=${REGISTRY}/pagos:${IMAGE_TAG_EFFECTIVE}'
+          }
+        }
+      }
+    }
+    stage('Helm Lint & Template') {
+      steps {
+        container('helm') {
+          sh 'helm lint plataforma/helm/ticketera'
+          sh 'helm template ${HELM_RELEASE} plataforma/helm/ticketera > /tmp/render.yaml'
+          sh 'grep -c "^kind: Deployment" /tmp/render.yaml'
+          sh 'grep -c "^kind: Service" /tmp/render.yaml'
+          sh 'grep -c "^kind: PodDisruptionBudget" /tmp/render.yaml'
+        }
+      }
+    }
+    stage('Deploy') {
+      when { expression { params.DEPLOY_ENV != 'none' } }
+      steps {
+        container('helm') {
+          // TODO: configurar kubeconfig desde credencial de Jenkins (kubeconfig-dev)
+          sh '''
+            helm upgrade --install ${HELM_RELEASE} plataforma/helm/ticketera \
+              -n ${HELM_NAMESPACE} --create-namespace \
+              --set global.registry=${REGISTRY} \
+              --set global.imageTag=${IMAGE_TAG_EFFECTIVE}
+          '''
+        }
+      }
+    }
+    stage('Verify') {
+      when { expression { params.DEPLOY_ENV != 'none' } }
+      steps {
+        container('helm') {
+          sh 'helm history ${HELM_RELEASE} -n ${HELM_NAMESPACE} | tail -n 5'
+        }
+      }
+    }
+  }
+  post {
+    always {
+      echo "Pipeline ${env.JOB_NAME} #${env.BUILD_NUMBER} - tag=${env.IMAGE_TAG_EFFECTIVE}"
+    }
+  }
+}
