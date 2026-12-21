@@ -1,0 +1,39 @@
+definicion/
+
+# Secretos y configuración local
+**/secrets.yaml
+**/secrets.yml
+**/.env
+**/.env.*
+!**/.env.example
+
+# Go: binarios y cobertura
+**/*.exe
+**/*.test
+**/coverage.out
+
+# Rust
+**/target/
+
+# Java / Maven
+**/target/
+**/*.jar
+
+# Imágenes Docker exportadas y outputs locales
+/prometheus.tar
+*.tar
+**/build/
+**/dist/
+
+# IDE y sistema operativo
+**/.idea/
+**/.vscode/
+**/.DS_Store
+**/Thumbs.db
+
+out-render.yaml
+Chart.lock
+**/charts/*.tgz
+
+secret-admin.yaml
+
