@@ -84,22 +84,25 @@
     stage('Deploy') {
       when { expression { params.DEPLOY_ENV != 'none' } }
       steps {
-        container('helm') {
-          // TODO: configurar kubeconfig desde credencial de Jenkins (kubeconfig-dev)
-          sh '''
-            helm upgrade --install ${HELM_RELEASE} plataforma/helm/ticketera \
-              -n ${HELM_NAMESPACE} --create-namespace \
-              --set global.registry=${REGISTRY} \
-              --set global.imageTag=${IMAGE_TAG_EFFECTIVE}
-          '''
+        withCredentials([file(credentialsId: 'kubeconfig-dev', variable: 'KUBECONFIG')]) {
+          container('helm') {
+            sh '''
+              helm upgrade --install ${HELM_RELEASE} plataforma/helm/ticketera \
+                -n ${HELM_NAMESPACE} --create-namespace \
+                --set global.registry=${REGISTRY} \
+                --set global.imageTag=${IMAGE_TAG_EFFECTIVE}
+            '''
+          }
         }
       }
     }
     stage('Verify') {
       when { expression { params.DEPLOY_ENV != 'none' } }
       steps {
-        container('helm') {
-          sh 'helm history ${HELM_RELEASE} -n ${HELM_NAMESPACE} | tail -n 5'
+        withCredentials([file(credentialsId: 'kubeconfig-dev', variable: 'KUBECONFIG')]) {
+          container('helm') {
+            sh 'helm history ${HELM_RELEASE} -n ${HELM_NAMESPACE} | tail -n 5'
+          }
         }
       }
     }
