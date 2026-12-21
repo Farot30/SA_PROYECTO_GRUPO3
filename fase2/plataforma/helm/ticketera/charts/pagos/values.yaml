@@ -14,13 +14,13 @@ service:
 probes:
   liveness:
     enabled: true
-    path: /healthz
+    path: /actuator/health
   readiness:
     enabled: true
-    path: /healthz
+    path: /actuator/health
   startup:
     enabled: true
-    path: /healthz
+    path: /actuator/health
     failureThreshold: 30
     periodSeconds: 5
 
@@ -57,3 +57,13 @@ securityContext:
   seccompProfile:
     type: RuntimeDefault
 fullnameOverride: pagos-svc
+
+env:
+  - name: GRPC_PORT
+    value: "50053"
+  - name: METRICS_PORT
+    value: "9092"
+  - name: REDIS_HOST
+    value: "redis.datos.svc.cluster.local"
+  - name: REDIS_PORT
+    value: "6379"
