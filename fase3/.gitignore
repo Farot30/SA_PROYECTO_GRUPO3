@@ -37,3 +37,28 @@ Chart.lock
 
 secret-admin.yaml
 
+# Terraform
+**/.terraform/
+**/.terraform.lock.hcl
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfvars
+!**/*.tfvars.example
+**/backend.hcl
+!**/backend.hcl.example
+**/crash.log
+**/override.tf
+**/override.tf.json
+**/.build/
+
+# Credenciales GCP y llaves SSH
+**/*credentials*.json
+**/sa-key*.json
+**/*.pem
+**/id_rsa*
+**/id_ed25519*
+
+# Inventario generado dinámicamente por Terraform para Ansible
+**/ansible/inventory.ini
+
+
