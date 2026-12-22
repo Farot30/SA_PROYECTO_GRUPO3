@@ -20,6 +20,10 @@ resource "google_compute_firewall" "allow_internal" {
   allow {
     protocol = "icmp"
   }
+  # Calico CNI usa encapsulación IPIP (protocolo IP 4) entre nodos en GCP
+  allow {
+    protocol = "ipip"
+  }
 }
 
 # SSH restringido exclusivamente a los CIDRs autorizados
