@@ -1,0 +1,29 @@
+# Copiar a terraform.tfvars (ignorado por Git) y reemplazar con valores reales.
+project_id = "tu-gcp-project-id"
+region     = "us-central1"
+zone       = "us-central1-a"
+
+cluster_name = "ticketera-f3"
+environment  = "prod"
+
+# Restringir a las IPs públicas del equipo (ej. ["203.0.113.10/32"])
+allowed_ssh_cidrs     = ["REEMPLAZAR_CON_TU_IP/32"]
+allowed_k8s_api_cidrs = ["REEMPLAZAR_CON_TU_IP/32"]
+
+# 1 = estándar (ahorra créditos), 3 = control-plane HA
+control_plane_count        = 1
+worker_count               = 2
+control_plane_machine_type = "e2-standard-2"
+worker_machine_type        = "e2-standard-2"
+boot_disk_size_gb          = 40
+
+ssh_user       = "ubuntu"
+ssh_public_key = "ssh-ed25519 AAAA... usuario@equipo"
+
+artifact_registry_repo_id  = "ticketera"
+generate_ansible_inventory = true
+
+# Presupuesto opcional por Terraform (también se puede crear en la consola de GCP)
+enable_budget_alert = false
+billing_account_id  = ""
+budget_amount_usd   = 100
