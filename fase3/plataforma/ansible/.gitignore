@@ -1,0 +1,4 @@
+# Inventario y kubeconfig generados dinámicamente (no subir al repo)
+inventory.ini
+kubeconfig.yaml
+*.retry
