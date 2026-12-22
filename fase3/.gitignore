@@ -49,6 +49,7 @@ secret-admin.yaml
 **/crash.log
 **/override.tf
 **/override.tf.json
+**/.build/
 
 # Credenciales GCP y llaves SSH
 **/*credentials*.json

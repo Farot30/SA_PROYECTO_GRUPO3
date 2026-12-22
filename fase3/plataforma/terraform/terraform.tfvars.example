@@ -23,7 +23,11 @@ ssh_public_key = "ssh-ed25519 AAAA... usuario@equipo"
 artifact_registry_repo_id  = "ticketera"
 generate_ansible_inventory = true
 
-# Presupuesto opcional por Terraform (también se puede crear en la consola de GCP)
-enable_budget_alert = false
-billing_account_id  = ""
-budget_amount_usd   = 100
+# Presupuesto y apagado automático al agotar los $70 de Google Developer Program
+enable_budget_alert       = false
+billing_account_id        = ""
+budget_amount_usd         = 2
+credits_budget_usd        = 70
+enable_auto_shutdown      = true
+auto_disable_billing      = false
+budget_notification_email = ""

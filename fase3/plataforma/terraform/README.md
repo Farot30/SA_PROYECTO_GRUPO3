@@ -14,7 +14,8 @@ Aprovisionamiento de la infraestructura de la Ticketera en **Google Cloud Platfo
 | `registry.tf` | Repositorio Docker en **Artifact Registry**. |
 | `iam.tf` | Service Accounts con mínimo privilegio para nodos (`artifactregistry.reader`) y Jenkins (`artifactregistry.writer`). Sin llaves JSON en el estado. |
 | `compute.tf` | VMs Ubuntu 22.04 LTS (`control-plane` + `workers`) y generación automática de `../ansible/inventory.ini`. |
-| `billing.tf` | Presupuesto y alertas de facturación opcionales (50%, 80%, 100%). |
+| `billing.tf` | Doble presupuesto (**$2 netos** + **$70 brutos** de Google Developer Program) conectado por **Pub/Sub** a una **Cloud Function** que apaga todas las VMs (y opcionalmente desvincula facturación si `auto_disable_billing = true`). |
+| `functions/kill_switch/` | Cloud Function en Python 3.12 que detiene todas las VMs `RUNNING` al alcanzar el 95% de los $70 brutos o el 50% ($1) de los $2 netos. |
 | `outputs.tf` | IP pública estática, sugerencia `sslip.io`, IPs de nodos, URL de Artifact Registry y correos de SAs. |
 
 ## Validación local (sin Google Cloud)

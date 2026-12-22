@@ -135,7 +135,31 @@ variable "billing_account_id" {
 }
 
 variable "budget_amount_usd" {
-  description = "Límite mensual de presupuesto en USD para las alertas."
+  description = "Presupuesto neto mensual en USD (INCLUDE_ALL_CREDITS). Con $2 alerta en cuanto se agoten los créditos y empiece un cobro real."
   type        = number
-  default     = 100
+  default     = 2
+}
+
+variable "credits_budget_usd" {
+  description = "Monto total de créditos del programa Google Developer en USD para monitorear consumo bruto (EXCLUDE_ALL_CREDITS)."
+  type        = number
+  default     = 70
+}
+
+variable "enable_auto_shutdown" {
+  description = "Si es true, despliega una Cloud Function conectada a Pub/Sub que apaga automáticamente las VMs cuando se alcanza el presupuesto."
+  type        = bool
+  default     = true
+}
+
+variable "auto_disable_billing" {
+  description = "Si es true, la función también desvincula la cuenta de facturación del proyecto cuando el gasto neto alcanza el límite ($2)."
+  type        = bool
+  default     = false
+}
+
+variable "budget_notification_email" {
+  description = "Correo opcional para recibir alertas de presupuesto además de los administradores de facturación."
+  type        = string
+  default     = ""
 }
