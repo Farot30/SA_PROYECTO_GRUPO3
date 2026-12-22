@@ -1,0 +1,96 @@
+# Tópicos de dominio declarados como recursos KafkaTopic de Strimzi (Producción Fase 3).
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: reserva-creada
+  namespace: plataforma
+  labels:
+    strimzi.io/cluster: ticketera-kafka
+    app.kubernetes.io/part-of: ticketera-fase3
+spec:
+  partitions: 6
+  replicas: 3
+  config:
+    retention.ms: 604800000
+    min.insync.replicas: 2
+    cleanup.policy: delete
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: orden-creada
+  namespace: plataforma
+  labels:
+    strimzi.io/cluster: ticketera-kafka
+    app.kubernetes.io/part-of: ticketera-fase3
+spec:
+  partitions: 6
+  replicas: 3
+  config:
+    retention.ms: 604800000
+    min.insync.replicas: 2
+    cleanup.policy: delete
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: pago-aprobado
+  namespace: plataforma
+  labels:
+    strimzi.io/cluster: ticketera-kafka
+    app.kubernetes.io/part-of: ticketera-fase3
+spec:
+  partitions: 6
+  replicas: 3
+  config:
+    retention.ms: 604800000
+    min.insync.replicas: 2
+    cleanup.policy: delete
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: pago-rechazado
+  namespace: plataforma
+  labels:
+    strimzi.io/cluster: ticketera-kafka
+    app.kubernetes.io/part-of: ticketera-fase3
+spec:
+  partitions: 6
+  replicas: 3
+  config:
+    retention.ms: 604800000
+    min.insync.replicas: 2
+    cleanup.policy: delete
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: boleto-emitido
+  namespace: plataforma
+  labels:
+    strimzi.io/cluster: ticketera-kafka
+    app.kubernetes.io/part-of: ticketera-fase3
+spec:
+  partitions: 6
+  replicas: 3
+  config:
+    retention.ms: 604800000
+    min.insync.replicas: 2
+    cleanup.policy: delete
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: reserva-expirada
+  namespace: plataforma
+  labels:
+    strimzi.io/cluster: ticketera-kafka
+    app.kubernetes.io/part-of: ticketera-fase3
+spec:
+  partitions: 6
+  replicas: 3
+  config:
+    retention.ms: 604800000
+    min.insync.replicas: 2
+    cleanup.policy: delete
