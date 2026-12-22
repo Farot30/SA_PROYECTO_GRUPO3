@@ -1,0 +1,54 @@
+---
+- name: Inicializar el plano de control de Kubernetes y red CNI (Calico)
+  hosts: control_plane[0]
+  become: true
+  tasks:
+    - name: Verificar si el clúster ya está inicializado
+      ansible.builtin.stat:
+        path: /etc/kubernetes/admin.conf
+      register: k8s_admin_conf
+
+    - name: Ejecutar kubeadm init en el control-plane principal
+      ansible.builtin.command: >
+        kubeadm init
+        --apiserver-advertise-address={{ private_ip }}
+        --apiserver-cert-sans={{ private_ip }},{{ ansible_host }},{{ ingress_public_ip }},{{ sslip_domain }}
+        --pod-network-cidr={{ pod_network_cidr }}
+        --service-cidr={{ service_cidr }}
+        --node-name={{ inventory_hostname }}
+      when: not k8s_admin_conf.stat.exists
+
+    - name: Crear directorio .kube para el usuario ubuntu
+      ansible.builtin.file:
+        path: /home/{{ ansible_user }}/.kube
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0700"
+
+    - name: Copiar admin.conf a /home/{{ ansible_user }}/.kube/config
+      ansible.builtin.copy:
+        src: /etc/kubernetes/admin.conf
+        dest: /home/{{ ansible_user }}/.kube/config
+        remote_src: true
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+
+    - name: Instalar CNI Calico ({{ calico_version }}) para soportar NetworkPolicies
+      ansible.builtin.command: >
+        kubectl apply -f https://raw.githubusercontent.com/projectcalico/calico/{{ calico_version }}/manifests/calico.yaml
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      register: calico_apply
+      changed_when: "'created' in calico_apply.stdout or 'configured' in calico_apply.stdout"
+
+    - name: Generar comando kubeadm join para los workers
+      ansible.builtin.command: kubeadm token create --print-join-command
+      register: join_command_raw
+      changed_when: false
+
+    - name: Guardar comando join en un host ficticio accesible por los workers
+      ansible.builtin.add_host:
+        name: "K8S_TOKEN_HOLDER"
+        join_command: "{{ join_command_raw.stdout }}"

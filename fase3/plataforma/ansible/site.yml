@@ -1,0 +1,23 @@
+---
+# Playbook principal: prepara todos los nodos e instala el clúster Kubernetes sin pasos manuales.
+# Uso:
+#   cd fase3/plataforma/ansible
+#   ansible-playbook site.yml
+
+- name: 1. Prerrequisitos del sistema operativo
+  ansible.builtin.import_playbook: 01-prereqs.yml
+
+- name: 2. Runtime containerd
+  ansible.builtin.import_playbook: 02-containerd.yml
+
+- name: 3. Paquetes Kubernetes (kubeadm, kubelet, kubectl)
+  ansible.builtin.import_playbook: 03-kubernetes.yml
+
+- name: 4. Inicialización del Control Plane y CNI Calico
+  ansible.builtin.import_playbook: 04-control-plane.yml
+
+- name: 5. Unión de nodos Worker al clúster
+  ansible.builtin.import_playbook: 05-workers.yml
+
+- name: 6. Post-instalación (Helm, etiquetas de Ingress y kubeconfig local)
+  ansible.builtin.import_playbook: 06-post-install.yml
