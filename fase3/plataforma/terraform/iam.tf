@@ -6,10 +6,11 @@ resource "google_service_account" "k8s_nodes" {
   depends_on = [google_project_service.enabled]
 }
 
-# Permite a los nodos hacer pull de imágenes desde Artifact Registry
+# Permite a los nodos hacer pull y a los agentes Kaniko publicar imágenes en Artifact Registry sin llaves JSON
+# (cumple con constraints/iam.disableServiceAccountKeyCreation)
 resource "google_project_iam_member" "nodes_ar_reader" {
   project = var.project_id
-  role    = "roles/artifactregistry.reader"
+  role    = "roles/artifactregistry.writer"
   member  = "serviceAccount:${google_service_account.k8s_nodes.email}"
 }
 

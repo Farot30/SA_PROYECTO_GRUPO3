@@ -13,8 +13,8 @@ pipeline {
   parameters {
     string(
       name: 'REGISTRY',
-      defaultValue: '',
-      description: 'URL de Artifact Registry (ej. us-central1-docker.pkg.dev/<PROJECT_ID>/ticketera-f3). Vacío = omite build/push.'
+      defaultValue: 'us-central1-docker.pkg.dev/project-f5fd43b0-c7aa-47ec-89f/ticketera',
+      description: 'URL de Artifact Registry (ej. us-central1-docker.pkg.dev/<PROJECT_ID>/ticketera). Vacío = omite build/push.'
     )
     string(
       name: 'IMAGE_TAG',
@@ -98,36 +98,36 @@ pipeline {
     stage('Build & Push Images (Artifact Registry)') {
       when { expression { params.REGISTRY?.trim() } }
       steps {
-        withCredentials([file(credentialsId: 'gcp-artifact-registry-sa', variable: 'GCP_SA_KEY')]) {
-          container('kaniko') {
-            sh '''
-              set -eu
-              export GOOGLE_APPLICATION_CREDENTIALS="$GCP_SA_KEY"
-              export DOCKER_CONFIG=/kaniko/.docker
-              mkdir -p "$DOCKER_CONFIG"
+        container('kaniko') {
+          sh '''
+            set -eu
+            export DOCKER_CONFIG=/kaniko/.docker
+            mkdir -p "$DOCKER_CONFIG"
+            REGISTRY_HOST="${REGISTRY%%/*}"
+            # Autenticación sin llave JSON usando el Metadata Server de GCP (SA de las VMs: ticketera-f3-nodes-sa)
+            printf '{"credHelpers":{"%s":"gcr"}}' "$REGISTRY_HOST" > "$DOCKER_CONFIG/config.json"
 
-              echo "Construyendo y publicando monolito..."
-              /kaniko/executor \
-                --context="${BASE_DIR}/aplicacion/monolito" \
-                --dockerfile="${BASE_DIR}/aplicacion/monolito/Dockerfile" \
-                --destination="${REGISTRY}/monolito:${IMAGE_TAG_EFFECTIVE}" \
-                --cache=true
+            echo "Construyendo y publicando monolito..."
+            /kaniko/executor \
+              --context="${BASE_DIR}/aplicacion/monolito" \
+              --dockerfile="${BASE_DIR}/aplicacion/monolito/Dockerfile" \
+              --destination="${REGISTRY}/monolito:${IMAGE_TAG_EFFECTIVE}" \
+              --cache=true
 
-              echo "Construyendo y publicando inventario..."
-              /kaniko/executor \
-                --context="${BASE_DIR}" \
-                --dockerfile="${BASE_DIR}/aplicacion/inventario-svc/Dockerfile" \
-                --destination="${REGISTRY}/inventario:${IMAGE_TAG_EFFECTIVE}" \
-                --cache=true
+            echo "Construyendo y publicando inventario..."
+            /kaniko/executor \
+              --context="${BASE_DIR}" \
+              --dockerfile="${BASE_DIR}/aplicacion/inventario-svc/Dockerfile" \
+              --destination="${REGISTRY}/inventario:${IMAGE_TAG_EFFECTIVE}" \
+              --cache=true
 
-              echo "Construyendo y publicando pagos..."
-              /kaniko/executor \
-                --context="${BASE_DIR}" \
-                --dockerfile="${BASE_DIR}/aplicacion/pagos-svc/Dockerfile" \
-                --destination="${REGISTRY}/pagos:${IMAGE_TAG_EFFECTIVE}" \
-                --cache=true
-            '''
-          }
+            echo "Construyendo y publicando pagos..."
+            /kaniko/executor \
+              --context="${BASE_DIR}" \
+              --dockerfile="${BASE_DIR}/aplicacion/pagos-svc/Dockerfile" \
+              --destination="${REGISTRY}/pagos:${IMAGE_TAG_EFFECTIVE}" \
+              --cache=true
+          '''
         }
       }
     }

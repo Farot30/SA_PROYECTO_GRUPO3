@@ -17,10 +17,10 @@ Pipeline declarativo de integración y entrega continua para la Ticketera en **G
 ## Seguridad (cero secretos en el repositorio)
 
 - La contraseña de administrador se lee desde el Secret de Kubernetes **`jenkins-admin-secret`** (`JENKINS_ADMIN_USER` / `JENKINS_ADMIN_PASSWORD`).
-- Las credenciales de GCP y Kubernetes se crean únicamente dentro de **Manage Jenkins → Credentials**:
-  1. **`gcp-artifact-registry-sa`** (*Secret file*): llave JSON temporal de la Service Account `ticketera-f3-jenkins-sa` (creada por Terraform con rol `roles/artifactregistry.writer`).
-  2. **`kubeconfig-prod`** (*Secret file*): `kubeconfig.yaml` generado por Ansible para el clúster de producción.
-  3. **`kubeconfig-staging`** (*Secret file*, opcional): solo si usas el entorno `staging`.
+- **Autenticación sin llaves JSON hacia Artifact Registry:** debido a la política `constraints/iam.disableServiceAccountKeyCreation` de GCP, los agentes Kaniko se autentican automáticamente mediante el **GCE Metadata Server** usando la Service Account de las VMs (`ticketera-f3-nodes-sa` con rol `roles/artifactregistry.writer`) y `{"credHelpers":{"us-central1-docker.pkg.dev":"gcr"}}`.
+- En **Manage Jenkins → Credentials** solo se requiere:
+  1. **`kubeconfig-prod`** (*Secret file*): `kubeconfig.yaml` generado por Ansible para el clúster de producción.
+  2. **`kubeconfig-staging`** (*Secret file*, opcional): solo si usas el entorno `staging`.
 
 ## Despliegue en el clúster
 
