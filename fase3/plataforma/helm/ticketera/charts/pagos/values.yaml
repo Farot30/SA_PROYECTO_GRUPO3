@@ -1,0 +1,74 @@
+replicaCount: 2
+
+image:
+  repository: pagos
+  tag: ""
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  grpcPort: 50053
+  httpPort: 8082
+  metricsPort: 9092
+
+probes:
+  liveness:
+    enabled: true
+    path: /actuator/health
+  readiness:
+    enabled: true
+    path: /actuator/health
+  startup:
+    enabled: true
+    path: /actuator/health
+    failureThreshold: 30
+    periodSeconds: 5
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+metrics:
+  enabled: true
+  path: /actuator/prometheus
+  port: 9092
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/path: "/actuator/prometheus"
+  prometheus.io/port: "9092"
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  seccompProfile:
+    type: RuntimeDefault
+fullnameOverride: pagos-svc
+
+env:
+  - name: GRPC_PORT
+    value: "50053"
+  - name: METRICS_PORT
+    value: "9092"
+  - name: REDIS_HOST
+    value: "redis.datos.svc.cluster.local"
+  - name: REDIS_PORT
+    value: "6379"
