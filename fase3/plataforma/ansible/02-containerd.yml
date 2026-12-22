@@ -33,10 +33,16 @@
         state: directory
         mode: "0755"
 
-    - name: Generar configuración por defecto de containerd
+    - name: Verificar si containerd ya tiene configuración CRI con SystemdCgroup
+      ansible.builtin.shell: grep -q 'SystemdCgroup = true' /etc/containerd/config.toml && ! grep -q 'disabled_plugins = \["cri"\]' /etc/containerd/config.toml
+      register: containerd_cfg_ok
+      changed_when: false
+      failed_when: false
+
+    - name: Generar configuración por defecto de containerd (habilitando plugin CRI)
       ansible.builtin.shell: containerd config default > /etc/containerd/config.toml
-      args:
-        creates: /etc/containerd/config.toml
+      when: containerd_cfg_ok.rc != 0
+      notify: Reiniciar containerd
 
     - name: Habilitar SystemdCgroup en containerd (requerido por kubeadm)
       ansible.builtin.replace:
@@ -44,6 +50,9 @@
         regexp: 'SystemdCgroup = false'
         replace: 'SystemdCgroup = true'
       notify: Reiniciar containerd
+
+    - name: Aplicar reinicio de containerd inmediatamente si cambió configuración
+      ansible.builtin.meta: flush_handlers
 
     - name: Habilitar e iniciar servicio containerd
       ansible.builtin.systemd:

@@ -23,7 +23,7 @@
       ansible.builtin.command: >
         kubeadm init
         --apiserver-advertise-address={{ private_ip }}
-        --apiserver-cert-sans={{ private_ip }},{{ ansible_host }},{{ ingress_public_ip }},{{ sslip_domain }}
+        --apiserver-cert-extra-sans={{ private_ip }},{{ ansible_host }},{{ ingress_public_ip }},{{ sslip_domain }}
         --pod-network-cidr={{ pod_network_cidr }}
         --service-cidr={{ service_cidr }}
         --node-name={{ inventory_hostname }}
