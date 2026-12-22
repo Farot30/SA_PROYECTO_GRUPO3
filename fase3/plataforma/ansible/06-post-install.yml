@@ -52,5 +52,5 @@
       become: false
       ansible.builtin.replace:
         path: "{{ local_kubeconfig_path }}"
-        regexp: "https://{{ private_ip }}:{{ k8s_api_port }}"
+        regexp: "https://{{ (control_plane_endpoint | default('') | length > 0) | ternary(control_plane_endpoint, private_ip ~ ':' ~ k8s_api_port) }}"
         replace: "https://{{ ansible_host }}:{{ k8s_api_port }}"

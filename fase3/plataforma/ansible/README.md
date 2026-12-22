@@ -39,6 +39,12 @@ kubectl get nodes -o wide
 
 > **Seguridad:** `inventory.ini` y `kubeconfig.yaml` están ignorados por Git en `fase3/.gitignore`.
 
+## Alta Disponibilidad (HA) en el Plano de Control (opcional)
+Los playbooks soportan tanto **1 control-plane** como **3 control-planes (etcd apilado)** sin cambios manuales:
+- Si `control_plane_count = 1` en Terraform, `04-control-plane.yml` inicializa únicamente `cp-0`.
+- Si `control_plane_count = 3`, `04-control-plane.yml` inicializa `cp-0` con `--control-plane-endpoint` y `--upload-certs`, sube certificados de forma idempotente y une `cp-1` y `cp-2` de uno en uno (`serial: 1`). Luego `05-workers.yml` une los nodos `workers`.
+- Si usas un Load Balancer interno TCP:6443, define `control_plane_endpoint` en `group_vars/all.yml`.
+
 ## Por qué son idempotentes
 - `04-control-plane.yml` comprueba si existe `/etc/kubernetes/admin.conf` antes de correr `kubeadm init`.
 - `05-workers.yml` comprueba si existe `/etc/kubernetes/kubelet.conf` antes de correr `kubeadm join`.
