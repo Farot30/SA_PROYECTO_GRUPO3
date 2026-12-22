@@ -1,0 +1,16 @@
+---
+# Versiones fijadas para reproducibilidad y estabilidad
+k8s_minor_version: "v1.31"
+pod_network_cidr: "192.168.0.0/16"   # CIDR por defecto de Calico
+service_cidr: "10.96.0.0/12"
+calico_version: "v3.28.2"
+
+# Nombre DNS/SAN adicional para el certificado del API Server (además de private_ip/public_ip)
+k8s_api_port: 6443
+
+# Ruta local (en la máquina del operador) donde se guarda el kubeconfig descargado
+local_kubeconfig_path: "{{ playbook_dir }}/kubeconfig.yaml"
+
+# Etiqueta para identificar el nodo que recibe tráfico público (IP estática en cp-0)
+ingress_node_label_key: "ticketera.io/ingress"
+ingress_node_label_value: "true"
