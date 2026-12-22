@@ -8,6 +8,10 @@ calico_version: "v3.28.2"
 # Nombre DNS/SAN adicional para el certificado del API Server (además de private_ip/public_ip)
 k8s_api_port: 6443
 
+# Endpoint opcional para HA (ej. IP/DNS de un Load Balancer interno TCP:6443).
+# Si se deja vacío con control_plane_count > 1, se usa la private_ip de cp-0.
+control_plane_endpoint: ""
+
 # Ruta local (en la máquina del operador) donde se guarda el kubeconfig descargado
 local_kubeconfig_path: "{{ playbook_dir }}/kubeconfig.yaml"
 

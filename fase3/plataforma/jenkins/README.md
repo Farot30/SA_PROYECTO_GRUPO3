@@ -70,7 +70,7 @@ Parámetros principales:
 - **`REGISTRY`**: `us-central1-docker.pkg.dev/<PROJECT_ID>/ticketera-f3` (output `artifact_registry_url` de Terraform).
 - **`DEPLOY_ENV`**: `none` (solo CI), `staging` o `prod`.
 - **`BASE_DIR`**: `fase2` (por defecto) o `fase3` cuando el código se consolide allí.
-- **`HELM_CHART_PATH`**: `fase2/plataforma/helm/ticketera` (por defecto) o `fase3/plataforma/helm/ticketera`.
+- **`HELM_CHART_PATH`**: `fase3/plataforma/helm/ticketera` (por defecto).
 
 > **Rollback rápido si un despliegue falla:** `helm upgrade --install` usa `--atomic`, así que Helm revierte automáticamente si los pods no quedan saludables. También puedes revertir manualmente con `helm rollback ticketera <REVISION> -n aplicacion`.
 
