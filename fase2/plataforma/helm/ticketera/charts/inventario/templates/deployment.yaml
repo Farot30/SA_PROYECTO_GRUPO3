@@ -33,11 +33,20 @@ spec:
               containerPort: {{ .Values.service.httpPort }}
             - name: metrics
               containerPort: {{ .Values.service.metricsPort }}
+          envFrom:
+            - configMapRef:
+                name: ticketera-platform-config
+            - secretRef:
+                name: ticketera-app-secrets
+          {{- with .Values.env }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- if .Values.probes.liveness.enabled }}
           livenessProbe:
             httpGet:
               path: {{ .Values.probes.liveness.path }}
-              port: http
+              port: metrics
             initialDelaySeconds: 10
             periodSeconds: 10
           {{- end }}
@@ -45,7 +54,7 @@ spec:
           readinessProbe:
             httpGet:
               path: {{ .Values.probes.readiness.path }}
-              port: http
+              port: metrics
             initialDelaySeconds: 5
             periodSeconds: 5
           {{- end }}
@@ -53,7 +62,7 @@ spec:
           startupProbe:
             httpGet:
               path: {{ .Values.probes.startup.path }}
-              port: http
+              port: metrics
             failureThreshold: {{ .Values.probes.startup.failureThreshold }}
             periodSeconds: {{ .Values.probes.startup.periodSeconds }}
           {{- end }}

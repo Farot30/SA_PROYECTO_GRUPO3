@@ -5,7 +5,7 @@ spec:
   restartPolicy: Never
   containers:
     - name: golang
-      image: golang:1.23
+      image: golang:1.24
       command: ["sleep"]
       args: ["infinity"]
       resources:
@@ -19,7 +19,7 @@ spec:
         requests: { cpu: "200m", memory: "512Mi" }
         limits:   { cpu: "1",    memory: "1Gi" }
     - name: maven
-      image: maven:3.9-eclipse-temurin-17
+      image: maven:3.9-eclipse-temurin-21
       command: ["sleep"]
       args: ["infinity"]
       resources:

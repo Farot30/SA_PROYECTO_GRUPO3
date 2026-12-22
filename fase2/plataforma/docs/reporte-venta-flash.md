@@ -10,16 +10,17 @@
 | Script | `plataforma/pruebas-carga/venta-flash.js` |
 | Fecha y hora | YYYY-MM-DD HH:MM |
 | Ambiente | kind / kubeadm (llenar) |
-| Endpoint | `POST <BASE_URL><ENDPOINT>` |
-| EVENT_ID | 1 |
-| Asientos | 1000 |
+| Endpoint | `gRPC ticketera.v1.TicketeraService/ReservarAsiento` (`<GRPC_ADDR>`) |
+| EVENT_ID | `evt-flash-2026` |
+| Asientos | 1000 (`asiento-flash-1` .. `asiento-flash-1000`) |
 | VUs | 500 |
 | Duracion | 2 minutos |
 
 ## 2. Comando ejecutado
 
 ```bash
-k6 run -e BASE_URL=<URL> -e EVENT_ID=1 -e SEAT_RANGE=1000 -e ENDPOINT=/api/v1/reservas plataforma/pruebas-carga/venta-flash.js
+cd fase2/plataforma/pruebas-carga
+k6 run -e GRPC_ADDR=localhost:15051 -e KEYCLOAK_TOKEN_URL=http://localhost:18080/realms/ticketera/protocol/openid-connect/token -e EVENT_ID=evt-flash-2026 -e SEAT_RANGE=1000 venta-flash.js
 ```
 
 ## 3. Resultados de k6
@@ -31,20 +32,22 @@ Pegar output completo y extraer:
 | ventas_ok | ? | — |
 | ventas_conflict | ? | — |
 | ventas_error | ? | < 10 |
-| http_req_duration p95 | ? | <= 500 ms (ADR-004) |
-| http_req_duration p99 | ? | <= 1500 ms |
+| grpc_req_duration p95 | ? | <= 500 ms (ADR-004) |
+| grpc_req_duration p99 | ? | <= 1500 ms |
 
 ## 4. Verificacion de cero sobreventa
 
+Ejecutar sobre la base `inventario_db` en PostgreSQL (`kubectl exec -n datos postgres-0 -- psql -U ticketera_admin -d inventario_db`):
+
 ```sql
 SELECT asiento_id, COUNT(*) AS duenios
-FROM reservas
-WHERE evento_id = 1 AND estado = 'CONFIRMADA'
+FROM inventario.reservas
+WHERE evento_id = 'evt-flash-2026' AND estado IN ('ACTIVA', 'CONFIRMADA')
 GROUP BY asiento_id HAVING COUNT(*) > 1;
 
 SELECT COUNT(*) AS vendidos, 1000 AS capacidad
-FROM reservas
-WHERE evento_id = 1 AND estado = 'CONFIRMADA';
+FROM inventario.reservas
+WHERE evento_id = 'evt-flash-2026' AND estado IN ('ACTIVA', 'CONFIRMADA');
 ```
 
 Resultado: (pegar output; primera query 0 filas, segunda <= 1000)

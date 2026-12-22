@@ -26,19 +26,10 @@ spec:
     matchLabels:
       app: schema-registry
 ---
-apiVersion: policy/v1
-kind: PodDisruptionBudget
-metadata:
-  name: ticketera-kafka-broker-pdb
-  namespace: plataforma
-  labels:
-    app.kubernetes.io/part-of: ticketera-fase2
-spec:
-  minAvailable: 2
-  selector:
-    matchLabels:
-      strimzi.io/cluster: ticketera-kafka
-      strimzi.io/pool-name: broker
+# Nota: Strimzi v1 gestiona nativamente su propio PodDisruptionBudget
+# (ticketera-kafka-kafka) sobre el StrimziPodSet; definir un PDB externo
+# con selector strimzi.io/pool-name=broker reporta Allowed disruptions: 0
+# y bloquea kubectl drain. Por eso no se declara aqui.
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
