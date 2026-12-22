@@ -163,3 +163,9 @@ variable "budget_notification_email" {
   type        = string
   default     = ""
 }
+
+variable "vm_operator_emails" {
+  description = "Correos de Google (Integrante 2 y 3) autorizados a encender/apagar VMs con el rol mínimo ticketeraVmOperator (sin llaves JSON)."
+  type        = list(string)
+  default     = []
+}

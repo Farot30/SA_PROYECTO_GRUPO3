@@ -27,3 +27,44 @@ resource "google_project_iam_member" "jenkins_ar_writer" {
   role    = "roles/artifactregistry.writer"
   member  = "serviceAccount:${google_service_account.jenkins_ci.email}"
 }
+
+# Rol personalizado mínimo: únicamente encender, apagar y listar VMs (no permite borrar ni tocar billing/IAM)
+resource "google_project_iam_custom_role" "vm_operator" {
+  project     = var.project_id
+  role_id     = "ticketeraVmOperator"
+  title       = "Ticketera VM Start/Stop Operator"
+  description = "Permite únicamente encender, apagar y consultar el estado de las VMs del clúster."
+  permissions = [
+    "compute.instances.get",
+    "compute.instances.list",
+    "compute.instances.start",
+    "compute.instances.stop",
+    "compute.zones.get",
+    "compute.zones.list",
+  ]
+
+  depends_on = [google_project_service.enabled]
+}
+
+# Service Account compartida con Integrante 2 y 3 para encender/apagar VMs de prueba
+resource "google_service_account" "vm_ops" {
+  account_id   = "${var.cluster_name}-vm-ops-sa"
+  display_name = "Ticketera Fase 3 - Encendido/Apagado VMs"
+
+  depends_on = [google_project_service.enabled]
+}
+
+resource "google_project_iam_member" "vm_ops_role" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.vm_operator.id
+  member  = "serviceAccount:${google_service_account.vm_ops.email}"
+}
+
+# Autoriza a los demás integrantes por correo de Google (sin crear llaves JSON)
+resource "google_project_iam_member" "vm_ops_teammates" {
+  for_each = toset(var.vm_operator_emails)
+
+  project = var.project_id
+  role    = google_project_iam_custom_role.vm_operator.id
+  member  = "user:${each.value}"
+}
