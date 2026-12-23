@@ -80,6 +80,7 @@ pipeline {
           dir("${params.BASE_DIR}/aplicacion/inventario-svc") {
             sh 'command -v protoc >/dev/null 2>&1 || (apt-get update -qq && apt-get install -y -qq --no-install-recommends protobuf-compiler)'
             sh 'cargo test --locked'
+            sh 'rm -rf target'
           }
         }
       }
@@ -91,6 +92,7 @@ pipeline {
           dir("${params.BASE_DIR}/aplicacion/pagos-svc") {
             sh 'mvn -B test'
             sh 'mvn -B -DskipTests package'
+            sh 'rm -rf target'
           }
         }
       }
@@ -113,21 +115,21 @@ pipeline {
               --context="${BASE_DIR}/aplicacion/monolito" \
               --dockerfile="${BASE_DIR}/aplicacion/monolito/Dockerfile" \
               --destination="${REGISTRY}/monolito:${IMAGE_TAG_EFFECTIVE}" \
-              --cache=true
+              --cache=true --cleanup --snapshot-mode=redo --use-new-run
 
             echo "Construyendo y publicando inventario..."
             /kaniko/executor \
               --context="${BASE_DIR}" \
               --dockerfile="${BASE_DIR}/aplicacion/inventario-svc/Dockerfile" \
               --destination="${REGISTRY}/inventario:${IMAGE_TAG_EFFECTIVE}" \
-              --cache=true
+              --cache=true --cleanup --snapshot-mode=redo --use-new-run
 
             echo "Construyendo y publicando pagos..."
             /kaniko/executor \
               --context="${BASE_DIR}" \
               --dockerfile="${BASE_DIR}/aplicacion/pagos-svc/Dockerfile" \
               --destination="${REGISTRY}/pagos:${IMAGE_TAG_EFFECTIVE}" \
-              --cache=true
+              --cache=true --cleanup --snapshot-mode=redo --use-new-run
           '''
         }
       }
