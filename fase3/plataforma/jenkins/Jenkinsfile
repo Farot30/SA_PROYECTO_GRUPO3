@@ -68,7 +68,7 @@ pipeline {
         container('golang') {
           dir("${params.BASE_DIR}/aplicacion/monolito") {
             sh 'go test ./...'
-            sh 'go build ./cmd/monolito'
+            sh 'go build -buildvcs=false ./cmd/monolito'
           }
         }
       }
