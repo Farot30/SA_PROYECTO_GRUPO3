@@ -78,6 +78,7 @@ pipeline {
       steps {
         container('rust') {
           dir("${params.BASE_DIR}/aplicacion/inventario-svc") {
+            sh 'command -v protoc >/dev/null 2>&1 || (apt-get update -qq && apt-get install -y -qq --no-install-recommends protobuf-compiler)'
             sh 'cargo test --locked'
           }
         }
