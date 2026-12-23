@@ -8,9 +8,11 @@ import (
 
 	ticketerav1 "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/gen/ticketera/v1"
 	catapp "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/catalogo/application"
+	notifapp "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/notificaciones/application"
 	ordapp "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/ordenes/application"
 	orddom "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/ordenes/domain"
 	ordinfra "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/ordenes/infrastructure"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/auth"
 	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/correlation"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -21,6 +23,7 @@ type Server struct {
 	ticketerav1.UnimplementedTicketeraServiceServer
 	catalogo         *catapp.Service
 	ordenes          *ordapp.SagaOrchestrator
+	notificaciones   *notifapp.Service
 	inventarioPublic ticketerav1.TicketeraServiceClient
 	logger           *slog.Logger
 }
@@ -37,6 +40,10 @@ func NewServer(
 		inventarioPublic: inventarioPublic,
 		logger:           logger,
 	}
+}
+
+func (s *Server) SetNotificaciones(n *notifapp.Service) {
+	s.notificaciones = n
 }
 
 func withCorrelation(ctx context.Context) context.Context {
@@ -140,6 +147,47 @@ func (s *Server) ConsultarOrden(ctx context.Context, req *ticketerav1.ConsultarO
 		Total:         orden.Total,
 		MotivoRechazo: orden.MotivoRechazo,
 		BoletoQr:      orden.BoletoQR,
+	}, nil
+}
+
+func (s *Server) ValidarBoleto(ctx context.Context, req *ticketerav1.ValidarBoletoRequest) (*ticketerav1.ValidarBoletoResponse, error) {
+	if s.notificaciones == nil {
+		return nil, status.Error(codes.Unavailable, "servicio de notificaciones no disponible")
+	}
+	if req.GetQrPayload() == "" {
+		return nil, status.Error(codes.InvalidArgument, "qr_payload es requerido")
+	}
+
+	ctx = withCorrelation(ctx)
+	validadorID := req.GetValidadorId()
+	if validadorID == "" {
+		if claims, ok := auth.ClaimsFromContext(ctx); ok && claims.PreferredUsername != "" {
+			validadorID = claims.PreferredUsername
+		} else {
+			validadorID = "staff-entrada"
+		}
+	}
+
+	resultado, err := s.notificaciones.ValidarBoleto(ctx, req.GetQrPayload(), validadorID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "error validando boleto: %v", err)
+	}
+
+	usadoEnISO := ""
+	if resultado.UsadoEn != nil {
+		usadoEnISO = resultado.UsadoEn.UTC().Format(time.RFC3339)
+	}
+
+	return &ticketerav1.ValidarBoletoResponse{
+		Valido:     resultado.Valido,
+		Estado:     resultado.Estado,
+		BoletoId:   resultado.BoletoID,
+		EventoId:   resultado.EventoID,
+		AsientoId:  resultado.AsientoID,
+		Fila:       resultado.Fila,
+		Numero:     int32(resultado.Numero),
+		UsadoEnIso: usadoEnISO,
+		Mensaje:    resultado.Mensaje,
 	}, nil
 }
 

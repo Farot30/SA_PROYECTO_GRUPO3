@@ -207,6 +207,13 @@ impl TicketeraService for InventarioGrpcService {
     ) -> Result<Response<pb::ConsultarOrdenResponse>, Status> {
         Err(Status::unimplemented("ConsultarOrden pertenece al Monolito (Órdenes)"))
     }
+
+    async fn validar_boleto(
+        &self,
+        _request: Request<pb::ValidarBoletoRequest>,
+    ) -> Result<Response<pb::ValidarBoletoResponse>, Status> {
+        Err(Status::unimplemented("ValidarBoleto pertenece al Monolito"))
+    }
 }
 
 #[tonic::async_trait]

@@ -817,6 +817,166 @@ func (x *ConsultarOrdenResponse) GetBoletoQr() string {
 	return ""
 }
 
+type ValidarBoletoRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	QrPayload     string                 `protobuf:"bytes,1,opt,name=qr_payload,json=qrPayload,proto3" json:"qr_payload,omitempty"`
+	ValidadorId   string                 `protobuf:"bytes,2,opt,name=validador_id,json=validadorId,proto3" json:"validador_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ValidarBoletoRequest) Reset() {
+	*x = ValidarBoletoRequest{}
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ValidarBoletoRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ValidarBoletoRequest) ProtoMessage() {}
+
+func (x *ValidarBoletoRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ValidarBoletoRequest.ProtoReflect.Descriptor instead.
+func (*ValidarBoletoRequest) Descriptor() ([]byte, []int) {
+	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ValidarBoletoRequest) GetQrPayload() string {
+	if x != nil {
+		return x.QrPayload
+	}
+	return ""
+}
+
+func (x *ValidarBoletoRequest) GetValidadorId() string {
+	if x != nil {
+		return x.ValidadorId
+	}
+	return ""
+}
+
+type ValidarBoletoResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Valido        bool                   `protobuf:"varint,1,opt,name=valido,proto3" json:"valido,omitempty"`
+	Estado        string                 `protobuf:"bytes,2,opt,name=estado,proto3" json:"estado,omitempty"`
+	BoletoId      string                 `protobuf:"bytes,3,opt,name=boleto_id,json=boletoId,proto3" json:"boleto_id,omitempty"`
+	EventoId      string                 `protobuf:"bytes,4,opt,name=evento_id,json=eventoId,proto3" json:"evento_id,omitempty"`
+	AsientoId     string                 `protobuf:"bytes,5,opt,name=asiento_id,json=asientoId,proto3" json:"asiento_id,omitempty"`
+	Fila          string                 `protobuf:"bytes,6,opt,name=fila,proto3" json:"fila,omitempty"`
+	Numero        int32                  `protobuf:"varint,7,opt,name=numero,proto3" json:"numero,omitempty"`
+	UsadoEnIso    string                 `protobuf:"bytes,8,opt,name=usado_en_iso,json=usadoEnIso,proto3" json:"usado_en_iso,omitempty"`
+	Mensaje       string                 `protobuf:"bytes,9,opt,name=mensaje,proto3" json:"mensaje,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ValidarBoletoResponse) Reset() {
+	*x = ValidarBoletoResponse{}
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ValidarBoletoResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ValidarBoletoResponse) ProtoMessage() {}
+
+func (x *ValidarBoletoResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ValidarBoletoResponse.ProtoReflect.Descriptor instead.
+func (*ValidarBoletoResponse) Descriptor() ([]byte, []int) {
+	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ValidarBoletoResponse) GetValido() bool {
+	if x != nil {
+		return x.Valido
+	}
+	return false
+}
+
+func (x *ValidarBoletoResponse) GetEstado() string {
+	if x != nil {
+		return x.Estado
+	}
+	return ""
+}
+
+func (x *ValidarBoletoResponse) GetBoletoId() string {
+	if x != nil {
+		return x.BoletoId
+	}
+	return ""
+}
+
+func (x *ValidarBoletoResponse) GetEventoId() string {
+	if x != nil {
+		return x.EventoId
+	}
+	return ""
+}
+
+func (x *ValidarBoletoResponse) GetAsientoId() string {
+	if x != nil {
+		return x.AsientoId
+	}
+	return ""
+}
+
+func (x *ValidarBoletoResponse) GetFila() string {
+	if x != nil {
+		return x.Fila
+	}
+	return ""
+}
+
+func (x *ValidarBoletoResponse) GetNumero() int32 {
+	if x != nil {
+		return x.Numero
+	}
+	return 0
+}
+
+func (x *ValidarBoletoResponse) GetUsadoEnIso() string {
+	if x != nil {
+		return x.UsadoEnIso
+	}
+	return ""
+}
+
+func (x *ValidarBoletoResponse) GetMensaje() string {
+	if x != nil {
+		return x.Mensaje
+	}
+	return ""
+}
+
 type ValidarReservaActivaRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ReservaId     string                 `protobuf:"bytes,1,opt,name=reserva_id,json=reservaId,proto3" json:"reserva_id,omitempty"`
@@ -826,7 +986,7 @@ type ValidarReservaActivaRequest struct {
 
 func (x *ValidarReservaActivaRequest) Reset() {
 	*x = ValidarReservaActivaRequest{}
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[13]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -838,7 +998,7 @@ func (x *ValidarReservaActivaRequest) String() string {
 func (*ValidarReservaActivaRequest) ProtoMessage() {}
 
 func (x *ValidarReservaActivaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[13]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -851,7 +1011,7 @@ func (x *ValidarReservaActivaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidarReservaActivaRequest.ProtoReflect.Descriptor instead.
 func (*ValidarReservaActivaRequest) Descriptor() ([]byte, []int) {
-	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{13}
+	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ValidarReservaActivaRequest) GetReservaId() string {
@@ -870,7 +1030,7 @@ type ObtenerReservaRequest struct {
 
 func (x *ObtenerReservaRequest) Reset() {
 	*x = ObtenerReservaRequest{}
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[14]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -882,7 +1042,7 @@ func (x *ObtenerReservaRequest) String() string {
 func (*ObtenerReservaRequest) ProtoMessage() {}
 
 func (x *ObtenerReservaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[14]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -895,7 +1055,7 @@ func (x *ObtenerReservaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObtenerReservaRequest.ProtoReflect.Descriptor instead.
 func (*ObtenerReservaRequest) Descriptor() ([]byte, []int) {
-	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{14}
+	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ObtenerReservaRequest) GetReservaId() string {
@@ -923,7 +1083,7 @@ type ReservaDetalleResponse struct {
 
 func (x *ReservaDetalleResponse) Reset() {
 	*x = ReservaDetalleResponse{}
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[15]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -935,7 +1095,7 @@ func (x *ReservaDetalleResponse) String() string {
 func (*ReservaDetalleResponse) ProtoMessage() {}
 
 func (x *ReservaDetalleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[15]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -948,7 +1108,7 @@ func (x *ReservaDetalleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReservaDetalleResponse.ProtoReflect.Descriptor instead.
 func (*ReservaDetalleResponse) Descriptor() ([]byte, []int) {
-	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{15}
+	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ReservaDetalleResponse) GetReservaId() string {
@@ -1031,7 +1191,7 @@ type ConfirmarVentaAsientoRequest struct {
 
 func (x *ConfirmarVentaAsientoRequest) Reset() {
 	*x = ConfirmarVentaAsientoRequest{}
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[16]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1043,7 +1203,7 @@ func (x *ConfirmarVentaAsientoRequest) String() string {
 func (*ConfirmarVentaAsientoRequest) ProtoMessage() {}
 
 func (x *ConfirmarVentaAsientoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[16]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1056,7 +1216,7 @@ func (x *ConfirmarVentaAsientoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmarVentaAsientoRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmarVentaAsientoRequest) Descriptor() ([]byte, []int) {
-	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{16}
+	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ConfirmarVentaAsientoRequest) GetReservaId() string {
@@ -1083,7 +1243,7 @@ type LiberarAsientoRequest struct {
 
 func (x *LiberarAsientoRequest) Reset() {
 	*x = LiberarAsientoRequest{}
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[17]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1095,7 +1255,7 @@ func (x *LiberarAsientoRequest) String() string {
 func (*LiberarAsientoRequest) ProtoMessage() {}
 
 func (x *LiberarAsientoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[17]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1108,7 +1268,7 @@ func (x *LiberarAsientoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiberarAsientoRequest.ProtoReflect.Descriptor instead.
 func (*LiberarAsientoRequest) Descriptor() ([]byte, []int) {
-	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{17}
+	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *LiberarAsientoRequest) GetReservaId() string {
@@ -1135,7 +1295,7 @@ type OperacionInventarioResponse struct {
 
 func (x *OperacionInventarioResponse) Reset() {
 	*x = OperacionInventarioResponse{}
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[18]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1147,7 +1307,7 @@ func (x *OperacionInventarioResponse) String() string {
 func (*OperacionInventarioResponse) ProtoMessage() {}
 
 func (x *OperacionInventarioResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[18]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1160,7 +1320,7 @@ func (x *OperacionInventarioResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OperacionInventarioResponse.ProtoReflect.Descriptor instead.
 func (*OperacionInventarioResponse) Descriptor() ([]byte, []int) {
-	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{18}
+	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *OperacionInventarioResponse) GetOk() bool {
@@ -1189,7 +1349,7 @@ type ProcesarPagoRequest struct {
 
 func (x *ProcesarPagoRequest) Reset() {
 	*x = ProcesarPagoRequest{}
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[19]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1201,7 +1361,7 @@ func (x *ProcesarPagoRequest) String() string {
 func (*ProcesarPagoRequest) ProtoMessage() {}
 
 func (x *ProcesarPagoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[19]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1214,7 +1374,7 @@ func (x *ProcesarPagoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcesarPagoRequest.ProtoReflect.Descriptor instead.
 func (*ProcesarPagoRequest) Descriptor() ([]byte, []int) {
-	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{19}
+	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ProcesarPagoRequest) GetOrdenId() string {
@@ -1258,7 +1418,7 @@ type ProcesarPagoResponse struct {
 
 func (x *ProcesarPagoResponse) Reset() {
 	*x = ProcesarPagoResponse{}
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[20]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1270,7 +1430,7 @@ func (x *ProcesarPagoResponse) String() string {
 func (*ProcesarPagoResponse) ProtoMessage() {}
 
 func (x *ProcesarPagoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[20]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1283,7 +1443,7 @@ func (x *ProcesarPagoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcesarPagoResponse.ProtoReflect.Descriptor instead.
 func (*ProcesarPagoResponse) Descriptor() ([]byte, []int) {
-	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{20}
+	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ProcesarPagoResponse) GetPagoId() string {
@@ -1330,7 +1490,7 @@ type ConsultarPagoRequest struct {
 
 func (x *ConsultarPagoRequest) Reset() {
 	*x = ConsultarPagoRequest{}
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[21]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1342,7 +1502,7 @@ func (x *ConsultarPagoRequest) String() string {
 func (*ConsultarPagoRequest) ProtoMessage() {}
 
 func (x *ConsultarPagoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[21]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1355,7 +1515,7 @@ func (x *ConsultarPagoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsultarPagoRequest.ProtoReflect.Descriptor instead.
 func (*ConsultarPagoRequest) Descriptor() ([]byte, []int) {
-	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{21}
+	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ConsultarPagoRequest) GetOrdenId() string {
@@ -1380,7 +1540,7 @@ type ConsultarPagoResponse struct {
 
 func (x *ConsultarPagoResponse) Reset() {
 	*x = ConsultarPagoResponse{}
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[22]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1392,7 +1552,7 @@ func (x *ConsultarPagoResponse) String() string {
 func (*ConsultarPagoResponse) ProtoMessage() {}
 
 func (x *ConsultarPagoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ticketera_v1_ticketera_proto_msgTypes[22]
+	mi := &file_ticketera_v1_ticketera_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1405,7 +1565,7 @@ func (x *ConsultarPagoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsultarPagoResponse.ProtoReflect.Descriptor instead.
 func (*ConsultarPagoResponse) Descriptor() ([]byte, []int) {
-	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{22}
+	return file_ticketera_v1_ticketera_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ConsultarPagoResponse) GetPagoId() string {
@@ -1526,7 +1686,23 @@ const file_ticketera_v1_ticketera_proto_rawDesc = "" +
 	"\x06estado\x18\x06 \x01(\tR\x06estado\x12\x14\n" +
 	"\x05total\x18\a \x01(\x01R\x05total\x12%\n" +
 	"\x0emotivo_rechazo\x18\b \x01(\tR\rmotivoRechazo\x12\x1b\n" +
-	"\tboleto_qr\x18\t \x01(\tR\bboletoQr\"<\n" +
+	"\tboleto_qr\x18\t \x01(\tR\bboletoQr\"X\n" +
+	"\x14ValidarBoletoRequest\x12\x1d\n" +
+	"\n" +
+	"qr_payload\x18\x01 \x01(\tR\tqrPayload\x12!\n" +
+	"\fvalidador_id\x18\x02 \x01(\tR\vvalidadorId\"\x88\x02\n" +
+	"\x15ValidarBoletoResponse\x12\x16\n" +
+	"\x06valido\x18\x01 \x01(\bR\x06valido\x12\x16\n" +
+	"\x06estado\x18\x02 \x01(\tR\x06estado\x12\x1b\n" +
+	"\tboleto_id\x18\x03 \x01(\tR\bboletoId\x12\x1b\n" +
+	"\tevento_id\x18\x04 \x01(\tR\beventoId\x12\x1d\n" +
+	"\n" +
+	"asiento_id\x18\x05 \x01(\tR\tasientoId\x12\x12\n" +
+	"\x04fila\x18\x06 \x01(\tR\x04fila\x12\x16\n" +
+	"\x06numero\x18\a \x01(\x05R\x06numero\x12 \n" +
+	"\fusado_en_iso\x18\b \x01(\tR\n" +
+	"usadoEnIso\x12\x18\n" +
+	"\amensaje\x18\t \x01(\tR\amensaje\"<\n" +
 	"\x1bValidarReservaActivaRequest\x12\x1d\n" +
 	"\n" +
 	"reserva_id\x18\x01 \x01(\tR\treservaId\"6\n" +
@@ -1587,14 +1763,15 @@ const file_ticketera_v1_ticketera_proto_rawDesc = "" +
 	"\x0emotivo_rechazo\x18\x06 \x01(\tR\rmotivoRechazo\x12\x1e\n" +
 	"\n" +
 	"referencia\x18\a \x01(\tR\n" +
-	"referencia2\xec\x03\n" +
+	"referencia2\xc6\x04\n" +
 	"\x10TicketeraService\x12X\n" +
 	"\rListarEventos\x12\".ticketera.v1.ListarEventosRequest\x1a#.ticketera.v1.ListarEventosResponse\x12p\n" +
 	"\x15ObtenerDisponibilidad\x12*.ticketera.v1.ObtenerDisponibilidadRequest\x1a+.ticketera.v1.ObtenerDisponibilidadResponse\x12^\n" +
 	"\x0fReservarAsiento\x12$.ticketera.v1.ReservarAsientoRequest\x1a%.ticketera.v1.ReservarAsientoResponse\x12O\n" +
 	"\n" +
 	"CrearOrden\x12\x1f.ticketera.v1.CrearOrdenRequest\x1a .ticketera.v1.CrearOrdenResponse\x12[\n" +
-	"\x0eConsultarOrden\x12#.ticketera.v1.ConsultarOrdenRequest\x1a$.ticketera.v1.ConsultarOrdenResponse2\xb3\x03\n" +
+	"\x0eConsultarOrden\x12#.ticketera.v1.ConsultarOrdenRequest\x1a$.ticketera.v1.ConsultarOrdenResponse\x12X\n" +
+	"\rValidarBoleto\x12\".ticketera.v1.ValidarBoletoRequest\x1a#.ticketera.v1.ValidarBoletoResponse2\xb3\x03\n" +
 	"\x19InventarioInternalService\x12g\n" +
 	"\x14ValidarReservaActiva\x12).ticketera.v1.ValidarReservaActivaRequest\x1a$.ticketera.v1.ReservaDetalleResponse\x12[\n" +
 	"\x0eObtenerReserva\x12#.ticketera.v1.ObtenerReservaRequest\x1a$.ticketera.v1.ReservaDetalleResponse\x12n\n" +
@@ -1617,7 +1794,7 @@ func file_ticketera_v1_ticketera_proto_rawDescGZIP() []byte {
 	return file_ticketera_v1_ticketera_proto_rawDescData
 }
 
-var file_ticketera_v1_ticketera_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_ticketera_v1_ticketera_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_ticketera_v1_ticketera_proto_goTypes = []any{
 	(*Zona)(nil),                          // 0: ticketera.v1.Zona
 	(*Evento)(nil),                        // 1: ticketera.v1.Evento
@@ -1632,16 +1809,18 @@ var file_ticketera_v1_ticketera_proto_goTypes = []any{
 	(*CrearOrdenResponse)(nil),            // 10: ticketera.v1.CrearOrdenResponse
 	(*ConsultarOrdenRequest)(nil),         // 11: ticketera.v1.ConsultarOrdenRequest
 	(*ConsultarOrdenResponse)(nil),        // 12: ticketera.v1.ConsultarOrdenResponse
-	(*ValidarReservaActivaRequest)(nil),   // 13: ticketera.v1.ValidarReservaActivaRequest
-	(*ObtenerReservaRequest)(nil),         // 14: ticketera.v1.ObtenerReservaRequest
-	(*ReservaDetalleResponse)(nil),        // 15: ticketera.v1.ReservaDetalleResponse
-	(*ConfirmarVentaAsientoRequest)(nil),  // 16: ticketera.v1.ConfirmarVentaAsientoRequest
-	(*LiberarAsientoRequest)(nil),         // 17: ticketera.v1.LiberarAsientoRequest
-	(*OperacionInventarioResponse)(nil),   // 18: ticketera.v1.OperacionInventarioResponse
-	(*ProcesarPagoRequest)(nil),           // 19: ticketera.v1.ProcesarPagoRequest
-	(*ProcesarPagoResponse)(nil),          // 20: ticketera.v1.ProcesarPagoResponse
-	(*ConsultarPagoRequest)(nil),          // 21: ticketera.v1.ConsultarPagoRequest
-	(*ConsultarPagoResponse)(nil),         // 22: ticketera.v1.ConsultarPagoResponse
+	(*ValidarBoletoRequest)(nil),          // 13: ticketera.v1.ValidarBoletoRequest
+	(*ValidarBoletoResponse)(nil),         // 14: ticketera.v1.ValidarBoletoResponse
+	(*ValidarReservaActivaRequest)(nil),   // 15: ticketera.v1.ValidarReservaActivaRequest
+	(*ObtenerReservaRequest)(nil),         // 16: ticketera.v1.ObtenerReservaRequest
+	(*ReservaDetalleResponse)(nil),        // 17: ticketera.v1.ReservaDetalleResponse
+	(*ConfirmarVentaAsientoRequest)(nil),  // 18: ticketera.v1.ConfirmarVentaAsientoRequest
+	(*LiberarAsientoRequest)(nil),         // 19: ticketera.v1.LiberarAsientoRequest
+	(*OperacionInventarioResponse)(nil),   // 20: ticketera.v1.OperacionInventarioResponse
+	(*ProcesarPagoRequest)(nil),           // 21: ticketera.v1.ProcesarPagoRequest
+	(*ProcesarPagoResponse)(nil),          // 22: ticketera.v1.ProcesarPagoResponse
+	(*ConsultarPagoRequest)(nil),          // 23: ticketera.v1.ConsultarPagoRequest
+	(*ConsultarPagoResponse)(nil),         // 24: ticketera.v1.ConsultarPagoResponse
 }
 var file_ticketera_v1_ticketera_proto_depIdxs = []int32{
 	0,  // 0: ticketera.v1.Evento.zonas:type_name -> ticketera.v1.Zona
@@ -1652,25 +1831,27 @@ var file_ticketera_v1_ticketera_proto_depIdxs = []int32{
 	7,  // 5: ticketera.v1.TicketeraService.ReservarAsiento:input_type -> ticketera.v1.ReservarAsientoRequest
 	9,  // 6: ticketera.v1.TicketeraService.CrearOrden:input_type -> ticketera.v1.CrearOrdenRequest
 	11, // 7: ticketera.v1.TicketeraService.ConsultarOrden:input_type -> ticketera.v1.ConsultarOrdenRequest
-	13, // 8: ticketera.v1.InventarioInternalService.ValidarReservaActiva:input_type -> ticketera.v1.ValidarReservaActivaRequest
-	14, // 9: ticketera.v1.InventarioInternalService.ObtenerReserva:input_type -> ticketera.v1.ObtenerReservaRequest
-	16, // 10: ticketera.v1.InventarioInternalService.ConfirmarVentaAsiento:input_type -> ticketera.v1.ConfirmarVentaAsientoRequest
-	17, // 11: ticketera.v1.InventarioInternalService.LiberarAsiento:input_type -> ticketera.v1.LiberarAsientoRequest
-	19, // 12: ticketera.v1.PagosService.ProcesarPago:input_type -> ticketera.v1.ProcesarPagoRequest
-	21, // 13: ticketera.v1.PagosService.ConsultarPago:input_type -> ticketera.v1.ConsultarPagoRequest
-	3,  // 14: ticketera.v1.TicketeraService.ListarEventos:output_type -> ticketera.v1.ListarEventosResponse
-	6,  // 15: ticketera.v1.TicketeraService.ObtenerDisponibilidad:output_type -> ticketera.v1.ObtenerDisponibilidadResponse
-	8,  // 16: ticketera.v1.TicketeraService.ReservarAsiento:output_type -> ticketera.v1.ReservarAsientoResponse
-	10, // 17: ticketera.v1.TicketeraService.CrearOrden:output_type -> ticketera.v1.CrearOrdenResponse
-	12, // 18: ticketera.v1.TicketeraService.ConsultarOrden:output_type -> ticketera.v1.ConsultarOrdenResponse
-	15, // 19: ticketera.v1.InventarioInternalService.ValidarReservaActiva:output_type -> ticketera.v1.ReservaDetalleResponse
-	15, // 20: ticketera.v1.InventarioInternalService.ObtenerReserva:output_type -> ticketera.v1.ReservaDetalleResponse
-	18, // 21: ticketera.v1.InventarioInternalService.ConfirmarVentaAsiento:output_type -> ticketera.v1.OperacionInventarioResponse
-	18, // 22: ticketera.v1.InventarioInternalService.LiberarAsiento:output_type -> ticketera.v1.OperacionInventarioResponse
-	20, // 23: ticketera.v1.PagosService.ProcesarPago:output_type -> ticketera.v1.ProcesarPagoResponse
-	22, // 24: ticketera.v1.PagosService.ConsultarPago:output_type -> ticketera.v1.ConsultarPagoResponse
-	14, // [14:25] is the sub-list for method output_type
-	3,  // [3:14] is the sub-list for method input_type
+	13, // 8: ticketera.v1.TicketeraService.ValidarBoleto:input_type -> ticketera.v1.ValidarBoletoRequest
+	15, // 9: ticketera.v1.InventarioInternalService.ValidarReservaActiva:input_type -> ticketera.v1.ValidarReservaActivaRequest
+	16, // 10: ticketera.v1.InventarioInternalService.ObtenerReserva:input_type -> ticketera.v1.ObtenerReservaRequest
+	18, // 11: ticketera.v1.InventarioInternalService.ConfirmarVentaAsiento:input_type -> ticketera.v1.ConfirmarVentaAsientoRequest
+	19, // 12: ticketera.v1.InventarioInternalService.LiberarAsiento:input_type -> ticketera.v1.LiberarAsientoRequest
+	21, // 13: ticketera.v1.PagosService.ProcesarPago:input_type -> ticketera.v1.ProcesarPagoRequest
+	23, // 14: ticketera.v1.PagosService.ConsultarPago:input_type -> ticketera.v1.ConsultarPagoRequest
+	3,  // 15: ticketera.v1.TicketeraService.ListarEventos:output_type -> ticketera.v1.ListarEventosResponse
+	6,  // 16: ticketera.v1.TicketeraService.ObtenerDisponibilidad:output_type -> ticketera.v1.ObtenerDisponibilidadResponse
+	8,  // 17: ticketera.v1.TicketeraService.ReservarAsiento:output_type -> ticketera.v1.ReservarAsientoResponse
+	10, // 18: ticketera.v1.TicketeraService.CrearOrden:output_type -> ticketera.v1.CrearOrdenResponse
+	12, // 19: ticketera.v1.TicketeraService.ConsultarOrden:output_type -> ticketera.v1.ConsultarOrdenResponse
+	14, // 20: ticketera.v1.TicketeraService.ValidarBoleto:output_type -> ticketera.v1.ValidarBoletoResponse
+	17, // 21: ticketera.v1.InventarioInternalService.ValidarReservaActiva:output_type -> ticketera.v1.ReservaDetalleResponse
+	17, // 22: ticketera.v1.InventarioInternalService.ObtenerReserva:output_type -> ticketera.v1.ReservaDetalleResponse
+	20, // 23: ticketera.v1.InventarioInternalService.ConfirmarVentaAsiento:output_type -> ticketera.v1.OperacionInventarioResponse
+	20, // 24: ticketera.v1.InventarioInternalService.LiberarAsiento:output_type -> ticketera.v1.OperacionInventarioResponse
+	22, // 25: ticketera.v1.PagosService.ProcesarPago:output_type -> ticketera.v1.ProcesarPagoResponse
+	24, // 26: ticketera.v1.PagosService.ConsultarPago:output_type -> ticketera.v1.ConsultarPagoResponse
+	15, // [15:27] is the sub-list for method output_type
+	3,  // [3:15] is the sub-list for method input_type
 	3,  // [3:3] is the sub-list for extension type_name
 	3,  // [3:3] is the sub-list for extension extendee
 	0,  // [0:3] is the sub-list for field type_name
@@ -1687,7 +1868,7 @@ func file_ticketera_v1_ticketera_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ticketera_v1_ticketera_proto_rawDesc), len(file_ticketera_v1_ticketera_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   3,
 		},

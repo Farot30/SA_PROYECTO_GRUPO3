@@ -166,7 +166,9 @@ func main() {
 	)
 
 	invPublicClient := ticketerav1.NewTicketeraServiceClient(invConn)
-	ticketerav1.RegisterTicketeraServiceServer(grpcServer, grpcserver.NewServer(catSvc, ordSvc, invPublicClient, logger))
+	srv := grpcserver.NewServer(catSvc, ordSvc, invPublicClient, logger)
+	srv.SetNotificaciones(notifSvc)
+	ticketerav1.RegisterTicketeraServiceServer(grpcServer, srv)
 
 	healthServer := health.NewServer()
 	healthServer.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)

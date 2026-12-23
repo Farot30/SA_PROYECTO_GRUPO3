@@ -3,11 +3,13 @@ package infrastructure
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/notificaciones/domain"
 	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/outbox"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -67,4 +69,65 @@ func (r *PostgresRepository) GuardarConOutbox(ctx context.Context, boleto domain
 	}
 
 	return tx.Commit(ctx)
+}
+
+func (r *PostgresRepository) MarcarComoUsado(ctx context.Context, codigoQR string, validadorID string) (domain.ResultadoValidacion, error) {
+	const consultaMarcar = `
+		UPDATE notificaciones.boletos
+		SET usado = TRUE, usado_en = NOW(), validado_por = $2
+		WHERE (qr_payload = $1 OR id = $1) AND usado = FALSE
+		RETURNING id, evento_id, asiento_id, fila, numero, usado_en
+	`
+	var resultado domain.ResultadoValidacion
+	var usadoEn time.Time
+	err := r.pool.QueryRow(ctx, consultaMarcar, codigoQR, validadorID).Scan(
+		&resultado.BoletoID,
+		&resultado.EventoID,
+		&resultado.AsientoID,
+		&resultado.Fila,
+		&resultado.Numero,
+		&usadoEn,
+	)
+	if err == nil {
+		resultado.Valido = true
+		resultado.Estado = "VALIDADO"
+		resultado.UsadoEn = &usadoEn
+		resultado.Mensaje = "Boleto validado correctamente"
+		return resultado, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return domain.ResultadoValidacion{}, err
+	}
+
+	const consultaExistente = `
+		SELECT id, evento_id, asiento_id, fila, numero, usado_en
+		FROM notificaciones.boletos
+		WHERE qr_payload = $1 OR id = $1
+		LIMIT 1
+	`
+	var usadoEnPrevio *time.Time
+	err = r.pool.QueryRow(ctx, consultaExistente, codigoQR).Scan(
+		&resultado.BoletoID,
+		&resultado.EventoID,
+		&resultado.AsientoID,
+		&resultado.Fila,
+		&resultado.Numero,
+		&usadoEnPrevio,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ResultadoValidacion{
+			Valido:  false,
+			Estado:  "NO_ENCONTRADO",
+			Mensaje: "Boleto no encontrado",
+		}, nil
+	}
+	if err != nil {
+		return domain.ResultadoValidacion{}, err
+	}
+
+	resultado.Valido = false
+	resultado.Estado = "YA_USADO"
+	resultado.UsadoEn = usadoEnPrevio
+	resultado.Mensaje = "Boleto ya utilizado previamente"
+	return resultado, nil
 }

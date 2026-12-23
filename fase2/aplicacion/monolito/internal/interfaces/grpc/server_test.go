@@ -122,6 +122,14 @@ func (m *memNotifRepo) GuardarConOutbox(_ context.Context, _ notifdom.Boleto, _ 
 	return nil
 }
 
+func (m *memNotifRepo) MarcarComoUsado(_ context.Context, codigoQR string, _ string) (notifdom.ResultadoValidacion, error) {
+	return notifdom.ResultadoValidacion{
+		Valido:  false,
+		Estado:  "NO_ENCONTRADO",
+		Mensaje: "Boleto no encontrado: " + codigoQR,
+	}, nil
+}
+
 type memIdem struct {
 	mu   sync.Mutex
 	seen map[string]bool

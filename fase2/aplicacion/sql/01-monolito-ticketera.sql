@@ -69,16 +69,21 @@ CREATE INDEX IF NOT EXISTS idx_ordenes_outbox_unpublished ON ordenes.outbox(publ
 -- Esquema: notificaciones
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS notificaciones.boletos (
-    id          VARCHAR(64) PRIMARY KEY,
-    orden_id    VARCHAR(64) NOT NULL UNIQUE,
-    evento_id   VARCHAR(64) NOT NULL,
-    asiento_id  VARCHAR(64) NOT NULL,
-    fila        VARCHAR(16) NOT NULL,
-    numero      INT NOT NULL,
-    zona_id     VARCHAR(64) NOT NULL,
-    qr_payload  TEXT NOT NULL,
-    emitido_en  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    id           VARCHAR(64) PRIMARY KEY,
+    orden_id     VARCHAR(64) NOT NULL UNIQUE,
+    evento_id    VARCHAR(64) NOT NULL,
+    asiento_id   VARCHAR(64) NOT NULL,
+    fila         VARCHAR(16) NOT NULL,
+    numero       INT NOT NULL,
+    zona_id      VARCHAR(64) NOT NULL,
+    qr_payload   TEXT NOT NULL,
+    emitido_en   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    usado        BOOLEAN NOT NULL DEFAULT FALSE,
+    usado_en     TIMESTAMPTZ NULL,
+    validado_por VARCHAR(128) NOT NULL DEFAULT ''
 );
+
+CREATE INDEX IF NOT EXISTS idx_boletos_qr_payload ON notificaciones.boletos(qr_payload);
 
 CREATE TABLE IF NOT EXISTS notificaciones.outbox (
     id              VARCHAR(64) PRIMARY KEY,
