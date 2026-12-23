@@ -62,7 +62,7 @@ kubectl rollout status deployment/jenkins -n plataforma
 kubectl port-forward -n plataforma svc/jenkins 8080:8080
 ```
 
-Abre `http://localhost:8080`, inicia sesión con el usuario/contraseña de `jenkins-admin-secret` y crea las credenciales `gcp-artifact-registry-sa` y `kubeconfig-prod` (*Secret file*).
+Abre `http://localhost:8080`, inicia sesión con el usuario/contraseña de `jenkins-admin-secret` y crea únicamente la credencial `kubeconfig-prod` (*Secret file*). Para Artifact Registry no hace falta credencial JSON porque Kaniko usa el GCE Metadata Server de las VMs (`ticketera-f3-nodes-sa`).
 
 ### 4. Ejecutar el pipeline `ticketera-fase3`
 
