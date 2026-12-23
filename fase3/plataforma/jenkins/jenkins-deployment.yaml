@@ -26,8 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: jenkins
-          # Reemplazar por <region>-docker.pkg.dev/<PROJECT_ID>/ticketera-f3/jenkins:<TAG>
-          image: us-central1-docker.pkg.dev/PROJECT_ID/ticketera-f3/jenkins:fase3
+          image: us-central1-docker.pkg.dev/project-f5fd43b0-c7aa-47ec-89f/ticketera/jenkins:fase3
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

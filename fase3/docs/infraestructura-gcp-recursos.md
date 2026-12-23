@@ -66,7 +66,7 @@ Inventario de infraestructura aprovisionada con **Terraform** en Google Cloud Pl
 | Recurso | Valor | Rol / Permisos |
 | :--- | :--- | :--- |
 | **Repositorio Docker** | `us-central1-docker.pkg.dev/project-f5fd43b0-c7aa-47ec-89f/ticketera` | Formato `DOCKER` (`STANDARD_REPOSITORY`) |
-| **SA Nodos Kubernetes** | `ticketera-f3-nodes-sa@project-f5fd43b0-c7aa-47ec-89f.iam.gserviceaccount.com` | `roles/artifactregistry.reader` (pull de imágenes desde las VMs) |
+| **SA Nodos Kubernetes** | `ticketera-f3-nodes-sa@project-f5fd43b0-c7aa-47ec-89f.iam.gserviceaccount.com` | `roles/artifactregistry.writer` (pull de nodos y push de Kaniko vía GCE Metadata Server, sin llaves JSON) |
 | **SA Jenkins CI/CD** | `ticketera-f3-jenkins-sa@project-f5fd43b0-c7aa-47ec-89f.iam.gserviceaccount.com` | `roles/artifactregistry.writer` (build/push con Kaniko) |
 | **SA Kill Switch** | `ticketera-f3-killswitch-sa@project-f5fd43b0-c7aa-47ec-89f.iam.gserviceaccount.com` | `roles/compute.instanceAdmin.v1` (apagado automático de VMs) |
 

@@ -1,5 +1,5 @@
-# Builder: compila el fat JAR de Spring Boot 3.4 con Maven y Java 21
-FROM maven:3.9-eclipse-temurin-21-alpine AS builder
+# Builder: compila el fat JAR de Spring Boot 3.4 con Maven y Java 21 (Debian/glibc para protoc)
+FROM maven:3.9-eclipse-temurin-21 AS builder
 
 WORKDIR /workspace
 COPY contratos ./contratos
