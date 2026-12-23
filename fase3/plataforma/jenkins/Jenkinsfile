@@ -53,7 +53,7 @@ pipeline {
       steps {
         checkout scm
         container('git') {
-          sh 'git rev-parse --short HEAD > .git_short'
+          sh "git config --global --add safe.directory '*' && git rev-parse --short HEAD > .git_short"
         }
         script {
           env.GIT_COMMIT_SHORT = readFile('.git_short').trim()
