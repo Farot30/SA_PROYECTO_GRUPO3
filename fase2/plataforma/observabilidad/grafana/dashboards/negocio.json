@@ -28,21 +28,21 @@
     {
       "id": 3,
       "type": "timeseries",
-      "title": "Ventas confirmadas por minuto (inventario)",
+      "title": "Ventas confirmadas por minuto (métrica local; validar réplicas)",
       "gridPos": {"x":0,"y":6,"w":16,"h":8},
       "datasource": {"type":"prometheus","uid":"prometheus"},
       "targets": [
-        {"expr":"sum(rate(ticketera_asientos_vendidos_total{namespace=\"aplicacion\", app_kubernetes_io_name=\"inventario\"}[5m])) * 60","legendFormat":"asientos/min por réplica"}
+        {"expr":"max(rate(ticketera_asientos_vendidos_total{namespace=\"aplicacion\", app_kubernetes_io_name=\"inventario\"}[5m])) * 60","legendFormat":"asientos/min (máx. pod)"}
       ]
     },
     {
       "id": 4,
       "type": "timeseries",
-      "title": "Conflictos de reserva por minuto (inventario)",
+      "title": "Conflictos/min (métrica local; validar réplicas)",
       "gridPos": {"x":0,"y":14,"w":16,"h":8},
       "datasource": {"type":"prometheus","uid":"prometheus"},
       "targets": [
-        {"expr":"sum(rate(ticketera_reservas_conflicto_total{namespace=\"aplicacion\", app_kubernetes_io_name=\"inventario\"}[5m])) * 60","legendFormat":"conflictos/min por réplica"}
+        {"expr":"max(rate(ticketera_reservas_conflicto_total{namespace=\"aplicacion\", app_kubernetes_io_name=\"inventario\"}[5m])) * 60","legendFormat":"conflictos/min (máx. pod)"}
       ]
     }
   ]
