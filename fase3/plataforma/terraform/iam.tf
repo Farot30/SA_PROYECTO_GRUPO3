@@ -29,19 +29,33 @@ resource "google_project_iam_member" "jenkins_ar_writer" {
   member  = "serviceAccount:${google_service_account.jenkins_ci.email}"
 }
 
-# Rol personalizado mínimo: únicamente encender, apagar y listar VMs (no permite borrar ni tocar billing/IAM)
+# Rol personalizado mínimo: encender, apagar y consultar VMs (CLI y consola web de Compute Engine; sin borrar ni tocar billing/IAM)
 resource "google_project_iam_custom_role" "vm_operator" {
   project     = var.project_id
   role_id     = "ticketeraVmOperator"
   title       = "Ticketera VM Start/Stop Operator"
-  description = "Permite únicamente encender, apagar y consultar el estado de las VMs del clúster."
+  description = "Permite únicamente encender, apagar y consultar el estado de las VMs del clúster (CLI y consola de GCP)."
   permissions = [
+    "resourcemanager.projects.get",
+    "serviceusage.services.get",
+    "serviceusage.services.list",
+    "compute.projects.get",
+    "compute.regions.get",
+    "compute.regions.list",
+    "compute.zones.get",
+    "compute.zones.list",
     "compute.instances.get",
     "compute.instances.list",
     "compute.instances.start",
     "compute.instances.stop",
-    "compute.zones.get",
-    "compute.zones.list",
+    "compute.zoneOperations.get",
+    "compute.zoneOperations.list",
+    "compute.globalOperations.get",
+    "compute.globalOperations.list",
+    "compute.machineTypes.get",
+    "compute.machineTypes.list",
+    "compute.disks.get",
+    "compute.disks.list",
   ]
 
   depends_on = [google_project_service.enabled]
