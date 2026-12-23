@@ -1,0 +1,93 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: detector-rcf
+  namespace: aplicacion
+  labels:
+    app: detector-rcf
+    app.kubernetes.io/part-of: ticketera-fase3
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "9095"
+    prometheus.io/path: "/metrics"
+spec:
+  type: ClusterIP
+  selector:
+    app: detector-rcf
+  ports:
+    - name: metrics
+      port: 9095
+      targetPort: 9095
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: detector-rcf
+  namespace: aplicacion
+  labels:
+    app: detector-rcf
+    app.kubernetes.io/part-of: ticketera-fase3
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: detector-rcf
+  template:
+    metadata:
+      labels:
+        app: detector-rcf
+        app.kubernetes.io/part-of: ticketera-fase3
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9095"
+        prometheus.io/path: "/metrics"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 100
+      containers:
+        - name: detector-rcf
+          image: us-central1-docker.pkg.dev/project-f5fd43b0-c7aa-47ec-89f/ticketera/detector-rcf:fase3
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 9095
+          env:
+            - name: DETECTOR_PORT
+              value: "9095"
+            - name: PROMETHEUS_URL
+              value: "http://prometheus-server.observabilidad.svc.cluster.local:9090"
+            - name: MLFLOW_TRACKING_URI
+              value: "http://mlflow.aplicacion.svc.cluster.local:5000"
+            - name: MLFLOW_EXPERIMENT_NAME
+              value: "ticketera-detector-rcf"
+            - name: RCF_INTERVALO_SEGUNDOS
+              value: "5"
+            - name: RCF_CANTIDAD_ARBOLES
+              value: "40"
+            - name: RCF_TAMANO_MUESTRA
+              value: "256"
+            - name: RCF_UMBRAL_ANOMALIA
+              value: "8.0"
+            - name: RCF_VERSION_MODELO
+              value: "v1.0.0"
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "250m"
+              memory: "128Mi"
+          readinessProbe:
+            httpGet:
+              path: /salud
+              port: 9095
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /salud
+              port: 9095
+            initialDelaySeconds: 10
+            periodSeconds: 15
