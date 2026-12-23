@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ticketera-platform-config
+  namespace: aplicacion
+  labels:
+    app.kubernetes.io/part-of: ticketera-fase3
+data:
+  GRPC_PORT: "50051"
+  POSTGRES_HOST: "postgres.datos.svc.cluster.local"
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: "ticketera"
+  POSTGRES_INVENTARIO_DB: "inventario_db"
+  POSTGRES_PAGOS_DB: "pagos_db"
+  REDIS_ADDR: "redis.datos.svc.cluster.local:6379"
+  KAFKA_BROKERS: "ticketera-kafka-kafka-bootstrap.plataforma.svc.cluster.local:9092"
+  SCHEMA_REGISTRY_URL: "http://schema-registry.plataforma.svc.cluster.local:8081"
+  KEYCLOAK_JWKS_URL: "http://keycloak.plataforma.svc.cluster.local:8080/realms/ticketera/protocol/openid-connect/certs"
+  KEYCLOAK_ISSUER: "https://auth.34.173.247.9.sslip.io/realms/ticketera,http://keycloak.plataforma.svc.cluster.local:8080/realms/ticketera,http://localhost:8080/realms/ticketera"
+  KEYCLOAK_CLIENT_ID: "ticketera-grpc"

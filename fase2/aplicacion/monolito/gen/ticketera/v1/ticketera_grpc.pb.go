@@ -24,6 +24,7 @@ const (
 	TicketeraService_ReservarAsiento_FullMethodName       = "/ticketera.v1.TicketeraService/ReservarAsiento"
 	TicketeraService_CrearOrden_FullMethodName            = "/ticketera.v1.TicketeraService/CrearOrden"
 	TicketeraService_ConsultarOrden_FullMethodName        = "/ticketera.v1.TicketeraService/ConsultarOrden"
+	TicketeraService_ValidarBoleto_FullMethodName         = "/ticketera.v1.TicketeraService/ValidarBoleto"
 )
 
 // TicketeraServiceClient is the client API for TicketeraService service.
@@ -40,6 +41,7 @@ type TicketeraServiceClient interface {
 	ReservarAsiento(ctx context.Context, in *ReservarAsientoRequest, opts ...grpc.CallOption) (*ReservarAsientoResponse, error)
 	CrearOrden(ctx context.Context, in *CrearOrdenRequest, opts ...grpc.CallOption) (*CrearOrdenResponse, error)
 	ConsultarOrden(ctx context.Context, in *ConsultarOrdenRequest, opts ...grpc.CallOption) (*ConsultarOrdenResponse, error)
+	ValidarBoleto(ctx context.Context, in *ValidarBoletoRequest, opts ...grpc.CallOption) (*ValidarBoletoResponse, error)
 }
 
 type ticketeraServiceClient struct {
@@ -100,6 +102,16 @@ func (c *ticketeraServiceClient) ConsultarOrden(ctx context.Context, in *Consult
 	return out, nil
 }
 
+func (c *ticketeraServiceClient) ValidarBoleto(ctx context.Context, in *ValidarBoletoRequest, opts ...grpc.CallOption) (*ValidarBoletoResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ValidarBoletoResponse)
+	err := c.cc.Invoke(ctx, TicketeraService_ValidarBoleto_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // TicketeraServiceServer is the server API for TicketeraService service.
 // All implementations must embed UnimplementedTicketeraServiceServer
 // for forward compatibility.
@@ -114,6 +126,7 @@ type TicketeraServiceServer interface {
 	ReservarAsiento(context.Context, *ReservarAsientoRequest) (*ReservarAsientoResponse, error)
 	CrearOrden(context.Context, *CrearOrdenRequest) (*CrearOrdenResponse, error)
 	ConsultarOrden(context.Context, *ConsultarOrdenRequest) (*ConsultarOrdenResponse, error)
+	ValidarBoleto(context.Context, *ValidarBoletoRequest) (*ValidarBoletoResponse, error)
 	mustEmbedUnimplementedTicketeraServiceServer()
 }
 
@@ -138,6 +151,9 @@ func (UnimplementedTicketeraServiceServer) CrearOrden(context.Context, *CrearOrd
 }
 func (UnimplementedTicketeraServiceServer) ConsultarOrden(context.Context, *ConsultarOrdenRequest) (*ConsultarOrdenResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ConsultarOrden not implemented")
+}
+func (UnimplementedTicketeraServiceServer) ValidarBoleto(context.Context, *ValidarBoletoRequest) (*ValidarBoletoResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ValidarBoleto not implemented")
 }
 func (UnimplementedTicketeraServiceServer) mustEmbedUnimplementedTicketeraServiceServer() {}
 func (UnimplementedTicketeraServiceServer) testEmbeddedByValue()                          {}
@@ -250,6 +266,24 @@ func _TicketeraService_ConsultarOrden_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TicketeraService_ValidarBoleto_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ValidarBoletoRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TicketeraServiceServer).ValidarBoleto(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TicketeraService_ValidarBoleto_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TicketeraServiceServer).ValidarBoleto(ctx, req.(*ValidarBoletoRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // TicketeraService_ServiceDesc is the grpc.ServiceDesc for TicketeraService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -276,6 +310,10 @@ var TicketeraService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ConsultarOrden",
 			Handler:    _TicketeraService_ConsultarOrden_Handler,
+		},
+		{
+			MethodName: "ValidarBoleto",
+			Handler:    _TicketeraService_ValidarBoleto_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

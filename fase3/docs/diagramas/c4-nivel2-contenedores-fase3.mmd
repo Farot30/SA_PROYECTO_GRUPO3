@@ -1,0 +1,77 @@
+flowchart TB
+    Comprador["Comprador en celular por internet"]
+    Personal["Personal de entrada con escaner QR"]
+
+    subgraph Borde["Borde y Seguridad en Google Cloud - IP 34.173.247.9"]
+        Ingress["Ingress NGINX + cert-manager TLS Lets Encrypt<br/>app / api / auth / mlflow .34.173.247.9.sslip.io"]
+        Keycloak["Keycloak OIDC con Authorization Code + PKCE<br/>Namespace plataforma:8080"]
+        Envoy["Envoy Strangler Fig + puente gRPC-Web<br/>Namespace plataforma:8080 y 50051"]
+    end
+
+    subgraph Aplicacion["Namespace aplicacion"]
+        ClienteWeb["cliente-web React + TypeScript + QR<br/>Puerto 8080"]
+        Monolito["Monolito Vivo en Go<br/>Catalogo, Ordenes Saga, Notificaciones y ValidarBoleto<br/>gRPC 50051 | Metricas 9090"]
+        Inventario["inventario-svc en Rust tonic<br/>Disponibilidad, Reservas y Expiracion<br/>gRPC 50052 | Metricas 9091"]
+        Pagos["pagos-svc en Spring Boot Java 21<br/>Cobro Idempotente y Resilience4j<br/>gRPC 50053 | Metricas 9092"]
+        DetectorRCF["detector-rcf en Rust<br/>Random Cut Forest sobre latencia, errores y trafico<br/>Metricas 9095"]
+        MLflow["MLflow Tracking Server<br/>Parametros, calibracion y version del modelo<br/>Puerto 5000"]
+    end
+
+    subgraph Datos["Namespace datos"]
+        PgTicketera[("PostgreSQL: ticketera")]
+        PgInventario[("PostgreSQL: inventario_db")]
+        PgPagos[("PostgreSQL: pagos_db")]
+        Redis[("Redis: idempotencia")]
+    end
+
+    subgraph Mensajeria["Namespace plataforma - Strimzi KRaft"]
+        Kafka["Apache Kafka KRaft"]
+        SchemaReg["Schema Registry Avro"]
+    end
+
+    subgraph Observabilidad["Namespace observabilidad"]
+        Prom["Prometheus + Alertmanager"]
+        Loki["Loki logs JSON"]
+        Jaeger["OpenTelemetry + Jaeger"]
+        Grafana["Grafana correlacion Metrica - Log - Traza"]
+    end
+
+    Comprador -->|HTTPS TLS| Ingress
+    Personal -->|HTTPS TLS| Ingress
+    Ingress -->|app.34.173.247.9.sslip.io| ClienteWeb
+    Ingress -->|auth.34.173.247.9.sslip.io| Keycloak
+    Ingress -->|api.34.173.247.9.sslip.io| Envoy
+    Ingress -->|mlflow.34.173.247.9.sslip.io| MLflow
+
+    ClienteWeb -->|Authorization Code + PKCE| Keycloak
+    ClienteWeb -->|gRPC-Web + JWT| Envoy
+
+    Envoy -->|ListarEventos, CrearOrden, ConsultarOrden, ValidarBoleto| Monolito
+    Envoy -->|ObtenerDisponibilidad, ReservarAsiento| Inventario
+    Envoy -->|PagosService| Pagos
+
+    Monolito -->|gRPC interno| Inventario
+    Monolito -->|gRPC interno| Pagos
+
+    Monolito --> PgTicketera
+    Inventario --> PgInventario
+    Pagos --> PgPagos
+    Monolito --> Redis
+    Pagos --> Redis
+
+    Monolito <-->|Outbox y consumidores Avro| Kafka
+    Inventario -->|Outbox Avro| Kafka
+    Pagos <-->|Outbox y consumidor Avro| Kafka
+    Kafka --- SchemaReg
+
+    DetectorRCF -->|Consulta PromQL cada 5s| Prom
+    DetectorRCF -->|Registra experimento y parametros| MLflow
+    Prom -.->|Scrape /metrics| DetectorRCF
+    Prom -.->|Scrape /metrics| Monolito
+    Prom -.->|Scrape /metrics| Inventario
+    Prom -.->|Scrape /actuator/prometheus| Pagos
+    Monolito -->|Trazas OTLP| Jaeger
+    Monolito -->|Logs JSON| Loki
+    Grafana --> Prom
+    Grafana --> Loki
+    Grafana --> Jaeger

@@ -86,5 +86,6 @@ func DefaultMethodRoles() map[string][]string {
 		"ReservarAsiento":       {RoleComprador, RoleAdministrador},
 		"CrearOrden":            {RoleComprador, RoleAdministrador},
 		"ConsultarOrden":        allRoles,
+		"ValidarBoleto":         {RoleOrganizadorStaff, RoleAdministrador},
 	}
 }
