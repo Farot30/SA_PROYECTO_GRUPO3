@@ -97,6 +97,12 @@ fn validar_respuesta(cuerpo: RespuestaPrometheus, consulta: &str) -> Result<f64,
         ));
     }
 
+    if cuerpo.data.result.is_empty() {
+        return Err(format!(
+            "Prometheus no devolvio series para la consulta: {consulta}"
+        ));
+    }
+
     if cuerpo.data.result.len() != 1 {
         return Err(format!(
             "se esperaba una serie de Prometheus y se recibieron {} para la consulta: {consulta}",

@@ -26,8 +26,10 @@ import (
 	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/metrics"
 	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/outbox"
 	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/resilience"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/trazas"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/health"
@@ -43,6 +45,17 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+
+	cerrarTrazas, err := trazas.IniciarProveedorTrazas(ctx, "monolito")
+	if err != nil {
+		logger.Error("error iniciando proveedor de trazas", slog.String("error", err.Error()))
+	} else {
+		defer func() {
+			ctxCierre, cancelar := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancelar()
+			_ = cerrarTrazas(ctxCierre)
+		}()
+	}
 
 	// Métricas Prometheus (/metrics y /healthz)
 	metricsPort := getEnv("METRICS_PORT", "9090")
@@ -68,7 +81,11 @@ func main() {
 
 	// Clientes gRPC hacia los microservicios extraídos (Inventario y Pagos)
 	invAddr := getEnv("INVENTARIO_GRPC_ADDR", "inventario-svc.aplicacion.svc.cluster.local:50052")
-	invConn, err := grpc.NewClient(invAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	invConn, err := grpc.NewClient(
+		invAddr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithStatsHandler(otelgrpc.NewClientHandler()),
+	)
 	if err != nil {
 		logger.Error("failed to create inventario gRPC client", slog.String("addr", invAddr), slog.String("error", err.Error()))
 		os.Exit(1)
@@ -76,7 +93,11 @@ func main() {
 	defer invConn.Close()
 
 	pagosAddr := getEnv("PAGOS_GRPC_ADDR", "pagos-svc.aplicacion.svc.cluster.local:50053")
-	pagosConn, err := grpc.NewClient(pagosAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	pagosConn, err := grpc.NewClient(
+		pagosAddr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithStatsHandler(otelgrpc.NewClientHandler()),
+	)
 	if err != nil {
 		logger.Error("failed to create pagos gRPC client", slog.String("addr", pagosAddr), slog.String("error", err.Error()))
 		os.Exit(1)
@@ -155,6 +176,7 @@ func main() {
 	}
 
 	grpcServer := grpc.NewServer(
+		grpc.StatsHandler(otelgrpc.NewServerHandler()),
 		grpc.ChainUnaryInterceptor(
 			metrics.GRPCUnaryInterceptor("monolito"),
 			resilience.BackpressureUnaryInterceptor(maxConcurrentReqs, func() {

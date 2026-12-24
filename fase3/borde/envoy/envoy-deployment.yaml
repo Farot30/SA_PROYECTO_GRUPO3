@@ -30,7 +30,7 @@ metadata:
     app: envoy-gateway
     app.kubernetes.io/part-of: ticketera-fase3
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: envoy-gateway
@@ -71,7 +71,7 @@ spec:
               containerPort: 9901
           resources:
             requests:
-              cpu: "100m"
+              cpu: "50m"
               memory: "128Mi"
             limits:
               cpu: "500m"

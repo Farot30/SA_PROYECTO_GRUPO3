@@ -1,83 +1,55 @@
-# Runbook de observabilidad — Fase 3
+# Runbook de alertas y troubleshooting en vivo de Fase 3
 
-## Estado operativo conocido
+## 1. Respuesta a alertas de Alertmanager
 
-- Prometheus release `prometheus` (`prometheus-community/prometheus` 31.3.1) y Grafana están desplegados en `observabilidad` con Services `ClusterIP`.
-- Acceder por túnel SSH temporal; no exponer UIs públicamente.
-- Prometheus scrapeó dos réplicas de inventario (`up=1`).
-- PostgreSQL tiene las bases pero no las tablas de aplicación; la llamada `ObtenerDisponibilidad` falló con `relation "inventario.asientos" does not exist`.
-- Prometheus registró el fallo como `ticketera_grpc_requests_total{method="ObtenerDisponibilidad",code="Internal"}`. El p95 sigue no disponible/`NaN` por insuficiencia de muestras.
-- No hay reglas cargadas (`/api/v1/rules` devolvió `groups: []`) ni Alertmanager activo. El detector RCF y MLflow no están desplegados.
-- No ejecutar compras, reservas, semillas o SQL como prueba sin aprobación del responsable.
-- Verificación SSH de solo lectura más reciente: `pagos-svc` estaba `0/2 Ready` con reinicios por probes; sus logs reportaron autenticación PostgreSQL fallida para `ticketera_admin` y relaciones ausentes. La rotación de credencial fue reportada por el usuario, pero no se inspeccionaron Secrets y no se confirma cuál configuración quedó desincronizada.
+### DisponibilidadCompraSloEnRiesgo
+- **Significado:** la tasa de error en `CrearOrden` supera el 1 por ciento durante 5 minutos y consume el presupuesto de error del SLO 1.
+- **Diagnostico:** abrir Grafana en el tablero `Ticketera - SLOs, Presupuesto de Error y Detector RCF`, saltar al Explore de Loki filtrando `{namespace="aplicacion"}` y abrir la traza en Jaeger mediante `trace_id`.
+- **Accion:** verificar conectividad con PostgreSQL, Redis, `inventario-svc` y `pagos-svc`; revisar si faltan esquemas o si las credenciales rotaron.
 
-## Acceso seguro
+### LatenciaReservaSloExcedida
+- **Significado:** el percentil 95 de `ReservarAsiento` supera 500 ms durante 5 minutos.
+- **Diagnostico:** revisar en Jaeger que tramo de la llamada gRPC o consulta SQL concentra la latencia y validar uso de CPU en el tablero tecnico.
+- **Accion:** verificar bloqueos en `inventario.asientos`, escalar réplicas de `inventario-svc` o revisar saturacion de conexiones.
 
-Desde la estación de trabajo, conectar al control-plane por SSH con la clave local autorizada y abrir solo un port-forward durante la sesión. No imprimir Secrets, `env` de contenedores ni credenciales. No guardar kubeconfig o contraseñas en Git.
+### ServicioCriticoCaido
+- **Significado:** un pod de `monolito`, `inventario-svc` o `pagos-svc` reporta `up == 0` por mas de 2 minutos.
+- **Diagnostico:** ejecutar `kubectl get pods -n aplicacion -o wide` y `kubectl describe pod -n aplicacion <pod>`.
+- **Accion:** inspeccionar eventos y logs previos del contenedor con `kubectl logs -n aplicacion <pod> --previous` y corregir la causa raiz antes de reiniciar.
 
-```bash
-kubectl port-forward -n observabilidad svc/prometheus-server 9090:80
-kubectl port-forward -n observabilidad svc/grafana 3000:3000
-```
+### KafkaConsumerLagAlto
+- **Significado:** algun grupo consumidor de la Saga supera 100 mensajes pendientes durante 3 minutos.
+- **Diagnostico:** revisar pods de `ticketera-kafka` en `plataforma`, estado de `schema-registry` y logs de `OrdenCreadaKafkaConsumer` en `pagos-svc` o consumidores del `monolito`.
+- **Accion:** verificar que `pagos-svc` este `Ready` y que no existan errores de deserializacion Avro.
 
-Usa una terminal por túnel y detenerlo con `Ctrl+C` al terminar.
+### AnomaliaDetectadaRCF
+- **Significado:** el detector Random Cut Forest detecto un puntaje de anomalia igual o superior al umbral configurado durante 30 segundos.
+- **Diagnostico:** comparar `ticketera_rcf_puntaje_anomalia` contra `ticketera_rcf_umbral_anomalia` en Grafana y revisar logs de `detector-rcf` y trazas recientes en Jaeger.
+- **Accion:** identificar si existe inyeccion de latencia, pico de errores o caida de trafico antes de que se rompan los SLOs.
 
-## Diagnóstico: target Prometheus ausente o `up=0`
+## 2. Escenarios de troubleshooting en vivo
 
-1. Consultar targets: `http://localhost:9090/api/v1/targets`.
-2. Consultar los pods anotados y su estado sin exponer configuración secreta:
+### Escenario 1: Maquina virtual apagada en GCP
+- **Sintoma:** nodo en estado `NotReady` al ejecutar `kubectl get nodes` y pods en `Terminating` o `Unknown`.
+- **Diagnostico:** verificar instancias con `gcloud compute instances list --project=project-f5fd43b0-c7aa-47ec-89f`.
+- **Correccion:** encender la instancia con `fase3/plataforma/scripts/vm-start.sh` o `gcloud compute instances start <vm> --zone=us-central1-a` y confirmar `Ready`.
 
-   ```bash
-   kubectl get pods -n aplicacion -o wide
-   kubectl describe pod -n aplicacion <pod>
-   ```
+### Escenario 2: Secret del certificado TLS borrado
+- **Sintoma:** navegador movil reporta certificado invalido o usa el certificado por defecto de NGINX.
+- **Diagnostico:** revisar `kubectl get certificate -A` y `kubectl describe certificate tls-app-ticketera -n aplicacion`.
+- **Correccion:** eliminar el recurso `Certificate` afectado y volver a aplicar el manifiesto en `fase3/borde/ingress/` para que `cert-manager` reemita el certificado con Let's Encrypt.
 
-3. Verificar que el pod tenga anotaciones `prometheus.io/scrape`, `prometheus.io/path` y `prometheus.io/port` correctas.
-4. Si está `up=0`, revisar `kubectl logs` y eventos del pod; no reiniciar por rutina.
-5. Distinguir target caído de ausencia de métricas de aplicación: `up=1` solo confirma que Prometheus scrapea el endpoint.
+### Escenario 3: URL de redireccion de Keycloak mal configurada
+- **Sintoma:** al iniciar sesion desde el celular Keycloak muestra `Invalid parameter: redirect_uri`.
+- **Diagnostico:** inspeccionar el parametro `redirect_uri` en la URL y el ConfigMap `keycloak-realm-config` en `plataforma`.
+- **Correccion:** restaurar `https://app.34.173.247.9.sslip.io/*` en `Valid redirect URIs` del cliente `ticketera-web` en Keycloak o reaplicar `fase3/borde/keycloak/realm-ticketera-fase3.json`.
 
-## Diagnóstico: pagos no Ready o reiniciándose
+### Escenario 4: Latencia o errores inyectados
+- **Sintoma:** disparo de `AnomaliaDetectadaRCF` en Alertmanager y aumento en `ticketera_rcf_puntaje_anomalia`.
+- **Diagnostico:** revisar en Jaeger las trazas lentas de la Saga y en Loki los logs con `correlation_id` y `trace_id`.
+- **Correccion:** retirar la regla de falla o latencia inyectada y validar que el puntaje RCF regrese por debajo del umbral `8.0`.
 
-1. Revisar estado y eventos sin imprimir variables de entorno ni Secrets: `kubectl get pods -n aplicacion -l app.kubernetes.io/name=pagos` y `kubectl describe pod -n aplicacion <pod>`.
-2. Consultar logs recientes y anteriores, filtrando/señalando únicamente errores no sensibles. Si aparece `password authentication failed`, escalar al responsable para sincronizar el valor rotado en el Secret autorizado y la configuración consumidora; nunca revertir la rotación ni mostrar el secreto. Confirmar con el dueño del Deployment si el Secret se consume como variable de entorno: en ese caso, actualizar el Secret no cambia las variables de pods ya existentes y se requiere un rollout controlado autorizado para que lo vuelvan a leer.
-3. Si aparecen `relation ... does not exist`, es un problema separado de esquema. No ejecutar DDL o semillas sin decisión del responsable y plan aprobado.
-4. Tras los cambios autorizados por sus responsables, confirmar ambos pods `Ready` y probes estables; no reiniciar repetidamente como sustituto de resolver la causa.
-
-## Diagnóstico: gRPC Internal / esquema ausente
-
-1. Confirmar el método, `code` y target con PromQL o `/api/v1/query`.
-2. `code="Internal"` junto a `relation ... does not exist` apunta a error de aplicación/DB; no es un fallo de scrape.
-3. Confirmar con el responsable de PostgreSQL el estado de esquemas/tablas y quién coordina la recuperación.
-4. No borrar PVC, reiniciar esperando que se reprocesen init scripts, aplicar seeds ni ejecutar DDL sin autorización. Si se aprueban escrituras, acordar el respaldo verificable y el alcance antes de ejecutarlas.
-5. Tras la recuperación aprobada, repetir solo una RPC de lectura con evento aprobado. Confirmar respuesta y después comprobar métricas.
-
-## Diagnóstico: p95 `NaN` o sin datos
-
-1. Verificar si la serie de buckets existe y tiene muestras en la ventana.
-2. Una consulta válida con resultado `NaN` no implica error de sintaxis; puede faltar volumen suficiente para `rate()`.
-3. Confirmar todos los `le` esperados y el contador `_count` si existe.
-4. No imputar `NaN` o vector vacío como latencia 0. El Detector RCF actual rechaza valores no finitos y omite esa evaluación.
-5. No generar tráfico de negocio artificial para forzar el panel.
-
-## Diagnóstico: tasas de errores y tráfico
-
-- Label de tonic: `code="Ok"` para éxito; los demás códigos representan respuestas no exitosas.
-- Filtro de errores gRPC local: `code!="Ok"`; el ConfigMap remoto aún puede conservar la consulta anterior hasta que se apruebe su sincronización.
-- Asegurar que error rate tenga denominador suficiente y que no cuente probes/scrapes como negocio.
-- Si no hay muestras, no tratar un resultado vacío como cero errores.
-
-## SLO y alertas
-
-- ADR-008 es propuesto; los SLO de compra y reserva no son medibles hasta tener métricas de resultado y muestras válidas.
-- No hay Alertmanager ni reglas cargadas en la instalación activa. No afirmar entrega de notificaciones.
-- La regla RCF local no se debe activar hasta que detector e imagen estén desplegados y validados.
-- El chart no instala Prometheus Operator: no aplicar `PrometheusRule` sin CRD/controlador.
-- Para cambios de Prometheus: renderizar Helm con el chart/versionado y revisar diff; aplicar solo con autorización, y después verificar `/api/v1/rules`, `/api/v1/alertmanagers`, pods y logs.
-
-## Recuperación y escalamiento
-
-- PostgreSQL: escalar al responsable de DB. Para diagnóstico de solo lectura no se requiere backup; antes de DDL o semillas se recomienda coordinar un respaldo verificable y un procedimiento aprobado.
-- Instrumentación/contratos: escalar a Integrante 2.
-- Prometheus/Grafana, reglas y paneles: Integrante 3.
-- Nodes, storage, red y scheduling: Integrante 1.
-- Registrar hora, componente, evidencia no sensible, hipótesis separadas de hechos y acciones realizadas.
+### Escenario 5: Drift de firewall en Terraform
+- **Sintoma:** perdida de acceso a puertos `80`, `443`, `22` o `6443`, o reglas ajenas creadas manualmente en GCP.
+- **Diagnostico:** ejecutar `cd fase3/plataforma/terraform && terraform plan` para detectar diferencias respecto al estado remoto en Cloud Storage.
+- **Correccion:** ejecutar `terraform apply` para restaurar las reglas declaradas en `firewall.tf`.

@@ -1,3 +1,4 @@
+use crate::trazas::{inyectar_traceparent_kafka, obtener_trace_id_span};
 use apache_avro::{types::Record, types::Value, Decimal, Schema};
 use chrono::Utc;
 use reqwest::Client;
@@ -240,6 +241,21 @@ async fn flush_outbox_batch(
         if !correlation_id.is_empty() {
             headers.insert("x-correlation-id".to_string(), correlation_id.as_bytes().to_vec());
         }
+        let span_publicacion = tracing::info_span!(
+            "kafka.publicar.inventario",
+            topic = %topic,
+            evento = %event_type,
+            correlation_id = %correlation_id
+        );
+        inyectar_traceparent_kafka(&mut headers, &span_publicacion);
+        let trace_id = obtener_trace_id_span(&span_publicacion);
+        tracing::info!(
+            topic = %topic,
+            evento = %event_type,
+            correlation_id = %correlation_id,
+            trace_id = %trace_id,
+            "evento publicado en kafka desde outbox"
+        );
 
         let record = KafkaRecord {
             key: Some(aggregate_id.into_bytes()),
