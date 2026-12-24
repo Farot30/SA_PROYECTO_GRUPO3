@@ -9,7 +9,11 @@ import (
 
 	ordapp "github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/modules/ordenes/application"
 	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/correlation"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/trazas"
 	"github.com/segmentio/kafka-go"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // KafkaConsumers ejecuta los consumidores idempotentes de la Saga en el Monolito (Órdenes)
@@ -111,22 +115,39 @@ func (c *KafkaConsumers) consumeLoop(
 			defer func() { <-sem }()
 
 			msgCtx, corrID := extractCorrelation(ctx, m.Headers)
+			msgCtx = trazas.ExtraerDeCabecerasKafka(msgCtx, m.Headers)
+			trazador := otel.Tracer("monolito-kafka")
+			msgCtx, span := trazador.Start(
+				msgCtx,
+				"kafka.consumir."+topic,
+				trace.WithSpanKind(trace.SpanKindConsumer),
+				trace.WithAttributes(
+					attribute.String("messaging.system", "kafka"),
+					attribute.String("messaging.destination.name", topic),
+					attribute.String("ticketera.correlation_id", corrID),
+				),
+			)
+			traceID := trazas.ObtenerTraceID(msgCtx)
 			eventID := extractHeader(m.Headers, EventIDHeader)
 			if eventID == "" {
 				eventID = fmt.Sprintf("%s-%d-%d", m.Topic, m.Partition, m.Offset)
 			}
 
 			if err := handler(msgCtx, eventID, m); err != nil {
+				span.RecordError(err)
 				if c.logger != nil {
 					c.logger.Error("error procesando evento kafka",
 						slog.String("topic", topic),
 						slog.String("event_id", eventID),
 						slog.String("correlation_id", corrID),
+						slog.String("trace_id", traceID),
 						slog.String("error", err.Error()),
 					)
 				}
+				span.End()
 				return
 			}
+			span.End()
 
 			if err := reader.CommitMessages(ctx, m); err != nil && ctx.Err() == nil && c.logger != nil {
 				c.logger.Error("error haciendo commit de offset kafka",
@@ -156,6 +177,7 @@ func (c *KafkaConsumers) handlePagoAprobado(ctx context.Context, eventID string,
 			slog.String("topic", msg.Topic),
 			slog.String("event_id", eventID),
 			slog.String("correlation_id", correlation.FromContext(ctx)),
+			slog.String("trace_id", trazas.ObtenerTraceID(ctx)),
 			slog.String("orden_id", evt.OrdenID),
 		)
 	}
@@ -175,10 +197,11 @@ func (c *KafkaConsumers) handlePagoRechazado(ctx context.Context, eventID string
 		return err
 	}
 	if c.logger != nil {
-		c.logger.Info("evento pago-rechazado procesado (compensación)",
+		c.logger.Info("evento pago-rechazado procesado con compensacion",
 			slog.String("topic", msg.Topic),
 			slog.String("event_id", eventID),
 			slog.String("correlation_id", correlation.FromContext(ctx)),
+			slog.String("trace_id", trazas.ObtenerTraceID(ctx)),
 			slog.String("orden_id", evt.OrdenID),
 			slog.String("motivo", evt.Motivo),
 		)

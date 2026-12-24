@@ -4,6 +4,7 @@ mod grpc_server;
 mod messaging;
 mod metrics;
 mod repository;
+mod trazas;
 
 use crate::config::AppConfig;
 use crate::grpc_server::pb::inventario_internal_service_server::InventarioInternalServiceServer;
@@ -12,21 +13,36 @@ use crate::grpc_server::InventarioGrpcService;
 use crate::messaging::{run_outbox_relay, SchemaRegistryCodec};
 use crate::metrics::{serve_metrics, AppMetrics};
 use crate::repository::PostgresInventarioRepo;
+use crate::trazas::iniciar_proveedor_trazas;
 use chrono::Utc;
+use opentelemetry::trace::TracerProvider as _;
 use sqlx::postgres::PgPoolOptions;
 use std::time::Duration;
 use tokio::sync::watch;
 use tonic::transport::Server;
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    tracing_subscriber::fmt()
-        .json()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
-        )
-        .init();
+    let filtro_entorno = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
+
+    let proveedor_trazas = iniciar_proveedor_trazas("inventario-svc");
+    if let Some(ref proveedor) = proveedor_trazas {
+        let trazador = proveedor.tracer("inventario-svc");
+        let capa_otel = tracing_opentelemetry::layer().with_tracer(trazador);
+        tracing_subscriber::registry()
+            .with(filtro_entorno)
+            .with(tracing_subscriber::fmt::layer().json())
+            .with(capa_otel)
+            .init();
+    } else {
+        tracing_subscriber::registry()
+            .with(filtro_entorno)
+            .with(tracing_subscriber::fmt::layer().json())
+            .init();
+    }
 
     let cfg = AppConfig::from_env();
     let metrics = AppMetrics::new();
@@ -117,6 +133,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .add_service(InventarioInternalServiceServer::new(svc))
         .serve_with_shutdown(addr, shutdown_signal)
         .await?;
+
+    if let Some(proveedor) = proveedor_trazas {
+        let _ = proveedor.shutdown();
+    }
 
     Ok(())
 }

@@ -42,6 +42,8 @@ spec:
         prometheus.io/port: "9095"
         prometheus.io/path: "/metrics"
     spec:
+      imagePullSecrets:
+        - name: gar-pull-secret
       securityContext:
         runAsNonRoot: true
         runAsUser: 100

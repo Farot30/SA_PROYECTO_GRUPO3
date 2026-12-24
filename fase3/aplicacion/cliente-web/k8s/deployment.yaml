@@ -34,6 +34,8 @@ spec:
         app: cliente-web
         app.kubernetes.io/part-of: ticketera-fase3
     spec:
+      imagePullSecrets:
+        - name: gar-pull-secret
       securityContext:
         runAsNonRoot: true
         runAsUser: 101

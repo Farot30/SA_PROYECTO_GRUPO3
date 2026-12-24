@@ -1,5 +1,9 @@
 package com.ticketera.pagos.infrastructure;
 
+import com.ticketera.pagos.config.TrazasConfiguracion;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.context.Context;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.header.internals.RecordHeader;
 import org.slf4j.Logger;
@@ -23,6 +27,7 @@ public class OutboxRelayWorker {
     private final JdbcTemplate jdbc;
     private final KafkaTemplate<byte[], byte[]> kafkaTemplate;
     private final AvroSchemaRegistryCodec codec;
+    private final TrazasConfiguracion trazas;
 
     private record OutboxRow(
         String id,
@@ -36,11 +41,13 @@ public class OutboxRelayWorker {
     public OutboxRelayWorker(
         JdbcTemplate jdbc,
         KafkaTemplate<byte[], byte[]> kafkaTemplate,
-        AvroSchemaRegistryCodec codec
+        AvroSchemaRegistryCodec codec,
+        TrazasConfiguracion trazas
     ) {
         this.jdbc = jdbc;
         this.kafkaTemplate = kafkaTemplate;
         this.codec = codec;
+        this.trazas = trazas;
     }
 
     @Scheduled(fixedDelayString = "${pagos.outbox-interval-ms:500}")
@@ -63,6 +70,15 @@ public class OutboxRelayWorker {
         );
 
         for (OutboxRow row : rows) {
+            Span span = trazas.obtenerTrazador()
+                .spanBuilder("kafka.publicar." + row.topic())
+                .setSpanKind(SpanKind.PRODUCER)
+                .setAttribute("messaging.system", "kafka")
+                .setAttribute("messaging.destination.name", row.topic())
+                .setAttribute("ticketera.evento", row.eventType())
+                .setAttribute("ticketera.correlation_id", row.correlationId() == null ? "" : row.correlationId())
+                .startSpan();
+            String traceId = TrazasConfiguracion.obtenerTraceId(span);
             try {
                 byte[] wire = codec.encodeFromOutboxJson(row.eventType(), row.payload());
                 ProducerRecord<byte[], byte[]> record = new ProducerRecord<>(
@@ -74,6 +90,7 @@ public class OutboxRelayWorker {
                 if (row.correlationId() != null && !row.correlationId().isBlank()) {
                     record.headers().add(new RecordHeader("x-correlation-id", row.correlationId().getBytes(StandardCharsets.UTF_8)));
                 }
+                trazas.inyectarEnCabecerasKafka(Context.current().with(span), record.headers());
 
                 kafkaTemplate.send(record).get(5, TimeUnit.SECONDS);
 
@@ -82,8 +99,14 @@ public class OutboxRelayWorker {
                     Timestamp.from(Instant.now()),
                     row.id()
                 );
+                log.info("Evento outbox publicado id={} topic={} correlation_id={} trace_id={}",
+                    row.id(), row.topic(), row.correlationId(), traceId);
             } catch (Exception ex) {
-                log.error("Error publicando evento outbox id={} topic={}: {}", row.id(), row.topic(), ex.getMessage());
+                span.recordException(ex);
+                log.error("Error publicando evento outbox id={} topic={} trace_id={} error={}",
+                    row.id(), row.topic(), traceId, ex.getMessage());
+            } finally {
+                span.end();
             }
         }
     }

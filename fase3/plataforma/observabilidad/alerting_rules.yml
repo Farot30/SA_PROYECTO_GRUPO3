@@ -1,4 +1,60 @@
 groups:
+  - name: ticketera-slos.rules
+    rules:
+      - alert: DisponibilidadCompraSloEnRiesgo
+        expr: |
+          (
+            sum(rate(ticketera_grpc_requests_total{method=~".*CrearOrden.*",code!="OK",code!="Ok"}[5m]))
+            /
+            clamp_min(sum(rate(ticketera_grpc_requests_total{method=~".*CrearOrden.*"}[5m])), 0.001)
+          ) > 0.01
+          and sum(rate(ticketera_grpc_requests_total{method=~".*CrearOrden.*"}[5m])) > 0
+        for: 5m
+        labels:
+          severity: critical
+          capa: aplicacion
+          slo: disponibilidad-compra
+        annotations:
+          summary: "SLO de disponibilidad de compra consumiendo presupuesto de error"
+          description: "La tasa de error en CrearOrden supera el 1 por ciento durante 5 minutos."
+
+      - alert: LatenciaReservaSloExcedida
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(ticketera_grpc_request_duration_seconds_bucket{method=~".*ReservarAsiento.*"}[5m]))
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          capa: aplicacion
+          slo: latencia-reservar-asiento
+        annotations:
+          summary: "SLO p95 de ReservarAsiento excedido"
+          description: "La latencia p95 de ReservarAsiento supera 500 ms durante 5 minutos."
+
+  - name: ticketera-infra-y-kafka.rules
+    rules:
+      - alert: ServicioCriticoCaido
+        expr: up{job=~".*(monolito|inventario|pagos|kubernetes-pods).*"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          capa: plataforma
+        annotations:
+          summary: "Servicio critico sin respuesta en Prometheus"
+          description: "El target {{ $labels.instance }} reporta up=0 durante mas de 2 minutos."
+
+      - alert: KafkaConsumerLagAlto
+        expr: sum by (consumergroup, topic) (kafka_consumergroup_lag) > 100
+        for: 3m
+        labels:
+          severity: warning
+          capa: datos
+        annotations:
+          summary: "Lag elevado en consumidor Kafka"
+          description: "El grupo {{ $labels.consumergroup }} en el topico {{ $labels.topic }} supera 100 mensajes de lag."
+
   - name: detector-rcf.rules
     rules:
       - alert: AnomaliaDetectadaRCF
