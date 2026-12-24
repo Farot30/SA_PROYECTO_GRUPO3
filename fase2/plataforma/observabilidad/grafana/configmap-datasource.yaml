@@ -11,6 +11,6 @@ data:
         type: prometheus
         uid: prometheus
         access: proxy
-        url: http://prometheus.observabilidad.svc.cluster.local:9090
+        url: http://prometheus-server.observabilidad.svc.cluster.local:80
         isDefault: true
         editable: false

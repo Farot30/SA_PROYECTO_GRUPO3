@@ -1,0 +1,12 @@
+groups:
+  - name: detector-rcf.rules
+    rules:
+      - alert: AnomaliaDetectadaRCF
+        expr: ticketera_rcf_anomalia_detectada == 1
+        for: 30s
+        labels:
+          severity: warning
+          capa: aplicacion
+        annotations:
+          summary: "Anomalia de trafico o latencia detectada por Random Cut Forest"
+          description: "El puntaje RCF supero el umbral configurado durante 30 segundos antes de comprometer el SLO."

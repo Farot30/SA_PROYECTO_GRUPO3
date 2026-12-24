@@ -22,7 +22,7 @@ impl ConfiguracionDetector {
             puerto_http: leer_u16("DETECTOR_PORT", 9095),
             url_prometheus: leer_cadena(
                 "PROMETHEUS_URL",
-                "http://prometheus-server.observabilidad.svc.cluster.local:9090",
+                "http://prometheus-server.observabilidad.svc.cluster.local:80",
             ),
             url_mlflow: leer_cadena(
                 "MLFLOW_TRACKING_URI",

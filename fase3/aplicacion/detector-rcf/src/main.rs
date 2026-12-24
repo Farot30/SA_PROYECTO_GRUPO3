@@ -73,7 +73,10 @@ async fn main() {
     tokio::spawn(async move {
         let cliente = ClienteMlflow::nuevo(cfg_mlflow.url_mlflow.clone());
         for intento in 1..=5 {
-            match cliente.registrar_calibracion(&cfg_mlflow, &cal_mlflow).await {
+            match cliente
+                .registrar_calibracion(&cfg_mlflow, &cal_mlflow)
+                .await
+            {
                 Ok(id_run) => {
                     info!(run_id = %id_run, "Modelo y calibracion registrados en MLflow");
                     let mut guardia = estado_mlflow.estado.write().await;
@@ -113,11 +116,7 @@ async fn main() {
 
 async fn ejecutar_ciclo_deteccion(cfg: ConfiguracionDetector, compartido: Arc<EstadoCompartido>) {
     let cliente = ClientePrometheus::nuevo(cfg.url_prometheus.clone());
-    let mut bosque = BosqueCorteAleatorio::nuevo(
-        cfg.cantidad_arboles,
-        cfg.tamano_muestra,
-        1024,
-    );
+    let mut bosque = BosqueCorteAleatorio::nuevo(cfg.cantidad_arboles, cfg.tamano_muestra, 1024);
     let intervalo = Duration::from_secs(cfg.intervalo_segundos);
 
     loop {
@@ -161,7 +160,10 @@ async fn ejecutar_ciclo_deteccion(cfg: ConfiguracionDetector, compartido: Arc<Es
             }
             Err(err) => {
                 compartido.metricas.errores_consulta_total.inc();
-                warn!(error = %err, "Error consultando metricas de Prometheus");
+                compartido.metricas.anomalia_detectada.set(0.0);
+                let mut guardia = compartido.estado.write().await;
+                guardia.anomalia_activa = false;
+                warn!(error = %err, "Error consultando metricas de Prometheus; se omite esta evaluacion");
             }
         }
         tokio::time::sleep(intervalo).await;

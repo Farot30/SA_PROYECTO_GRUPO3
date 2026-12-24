@@ -10,7 +10,7 @@ spec:
     - name: detector-rcf.rules
       rules:
         - alert: AnomaliaDetectadaRCF
-          expr: ticketera_rcf_puntaje_anomalia >= ticketera_rcf_umbral_anomalia
+          expr: ticketera_rcf_anomalia_detectada == 1
           for: 30s
           labels:
             severity: warning
