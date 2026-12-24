@@ -104,6 +104,12 @@ variable "ssh_public_key" {
   type        = string
 }
 
+variable "additional_ssh_public_keys" {
+  description = "Llaves públicas SSH adicionales (por ejemplo, de los demás integrantes). NO colocar llaves privadas."
+  type        = list(string)
+  default     = []
+}
+
 # --- Artifact Registry ---
 
 variable "artifact_registry_repo_id" {

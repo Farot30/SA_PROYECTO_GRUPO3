@@ -83,3 +83,12 @@ resource "google_project_iam_member" "vm_ops_teammates" {
   role    = google_project_iam_custom_role.vm_operator.id
   member  = "user:${each.value}"
 }
+
+# Permite a los integrantes ver repositorios, imágenes y tags en Artifact Registry (solo lectura)
+resource "google_project_iam_member" "teammates_ar_reader" {
+  for_each = toset(var.vm_operator_emails)
+
+  project = var.project_id
+  role    = "roles/artifactregistry.reader"
+  member  = "user:${each.value}"
+}

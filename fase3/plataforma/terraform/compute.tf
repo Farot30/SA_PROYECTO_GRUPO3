@@ -4,6 +4,11 @@ locals {
     environment = var.environment
     managed_by  = "terraform"
   }
+
+  ssh_keys_metadata = join("\n", [
+    for k in concat([var.ssh_public_key], var.additional_ssh_public_keys) :
+    "${var.ssh_user}:${trimspace(k)}"
+  ])
 }
 
 # Nodos Control Plane (1 estándar o 3 para HA de etcd)
@@ -41,7 +46,7 @@ resource "google_compute_instance" "control_plane" {
   }
 
   metadata = {
-    ssh-keys = "${var.ssh_user}:${trimspace(var.ssh_public_key)}"
+    ssh-keys = local.ssh_keys_metadata
   }
 
   service_account {
@@ -81,7 +86,7 @@ resource "google_compute_instance" "workers" {
   }
 
   metadata = {
-    ssh-keys = "${var.ssh_user}:${trimspace(var.ssh_public_key)}"
+    ssh-keys = local.ssh_keys_metadata
   }
 
   service_account {
