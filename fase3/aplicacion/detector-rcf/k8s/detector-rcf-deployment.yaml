@@ -57,7 +57,7 @@ spec:
             - name: DETECTOR_PORT
               value: "9095"
             - name: PROMETHEUS_URL
-              value: "http://prometheus-server.observabilidad.svc.cluster.local:9090"
+              value: "http://prometheus-server.observabilidad.svc.cluster.local:80"
             - name: MLFLOW_TRACKING_URI
               value: "http://mlflow.aplicacion.svc.cluster.local:5000"
             - name: MLFLOW_EXPERIMENT_NAME
