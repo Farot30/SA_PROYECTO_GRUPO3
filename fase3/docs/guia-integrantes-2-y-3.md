@@ -127,6 +127,11 @@ Todas las contraseñas viven **únicamente** como `Secret` en el clúster (nunca
 - **Actualizar `ticketera-platform-config`** (`aplicacion`) cuando Keycloak tenga URL pública HTTPS si cambia el `KEYCLOAK_ISSUER`.
 
 ### Integrante 3 — Observabilidad, SLOs y Alertas
+
+Documentación operativa y estado detallado: [`docs/README.md`](README.md) y [`plataforma/observabilidad/README.md`](../plataforma/observabilidad/README.md). Incluye ADR de SLO/alertas, catálogo de métricas, runbook, postmortem y diagrama.
+
+Estado conocido: Prometheus/Grafana desplegados; objetivos SLO propuestos, aún no medibles; reglas/Alertmanager no activos; Loki, Collector/Alloy y Jaeger no desplegados. La validación de negocio está bloqueada por tablas PostgreSQL ausentes. No realizar cambios destructivos ni pruebas que escriban datos sin aprobación.
+
 - **Namespace listo:** `observabilidad`.
 - **Scraping de métricas ya habilitado con anotaciones `prometheus.io/scrape: "true"` en:**
   - `monolito.aplicacion.svc.cluster.local:9090/metrics`

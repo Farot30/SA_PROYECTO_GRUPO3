@@ -1,0 +1,34 @@
+flowchart LR
+    subgraph Sources[Fuentes en aplicacion y plataforma]
+        Mono[Monolito Go\n9090 metrics]
+        Inv[Inventario Rust\n9091 metrics]
+        Pagos[Pagos Spring\n9092 metrics]
+        Kafka[Kafka Exporter\n9404 metrics]
+        RCF[Detector RCF\nNo desplegado]
+        AppLogs[Logs de servicios\nstdout]
+        AppTrace[Trazas OTLP\nNo validadas]
+    end
+
+    subgraph Observability[Namespace observabilidad]
+        Prom[Prometheus\nClusterIP :80\nScrape activo]
+        Graf[Grafana\nClusterIP :3000\nDashboards versionados]
+        Loki[Loki\nNo desplegado]
+        Collector[Alloy / OTel Collector\nNo desplegado]
+        Jaeger[Jaeger\nNo desplegado]
+        AM[Alertmanager\nDeshabilitado]
+    end
+
+    Mono -->|prometheus.io annotations| Prom
+    Inv -->|prometheus.io annotations| Prom
+    Pagos -->|prometheus.io annotations| Prom
+    Kafka -->|scrape| Prom
+    RCF -.->|cuando se despliegue| Prom
+    Prom --> Graf
+    AppLogs -.->|pendiente| Collector
+    Collector -.->|pendiente| Loki
+    AppTrace -.->|pendiente| Collector
+    Collector -.->|pendiente| Jaeger
+    Prom -.->|reglas locales no cargadas| AM
+    AM -.->|canal por definir| Notify[Correo / Discord / Telegram\nNo configurado]
+    Graf -.->|correlacion log-traza pendiente| Loki
+    Graf -.->|correlacion log-traza pendiente| Jaeger

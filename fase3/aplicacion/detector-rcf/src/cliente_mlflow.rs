@@ -17,6 +17,11 @@ struct RespuestaExperimento {
 }
 
 #[derive(Deserialize)]
+struct ErrorMlflow {
+    error_code: Option<String>,
+}
+
+#[derive(Deserialize)]
 struct ExperimentoMlflow {
     experiment_id: String,
 }
@@ -97,10 +102,7 @@ impl ClienteMlflow {
     }
 
     async fn asegurar_experimento(&self, nombre: &str) -> Result<String, String> {
-        let url_buscar = format!(
-            "{}/api/2.0/mlflow/experiments/get-by-name",
-            self.url_base
-        );
+        let url_buscar = format!("{}/api/2.0/mlflow/experiments/get-by-name", self.url_base);
         let resp = self
             .http
             .get(&url_buscar)
@@ -114,9 +116,28 @@ impl ClienteMlflow {
                 .json()
                 .await
                 .map_err(|e| format!("error decodificando experimento MLflow: {e}"))?;
-            if let Some(exp) = datos.experiment {
-                return Ok(exp.experiment_id);
-            }
+            return datos
+                .experiment
+                .map(|exp| exp.experiment_id)
+                .ok_or_else(|| "MLflow respondio sin experimento".to_string());
+        }
+
+        if resp.status() != reqwest::StatusCode::NOT_FOUND {
+            return Err(format!(
+                "MLflow rechazo la busqueda del experimento: {}",
+                resp.status()
+            ));
+        }
+
+        let error: ErrorMlflow = resp
+            .json()
+            .await
+            .map_err(|e| format!("error leyendo error de MLflow: {e}"))?;
+        if !es_experimento_inexistente(error.error_code.as_deref()) {
+            return Err(
+                "MLflow devolvio 404 sin RESOURCE_DOES_NOT_EXIST al buscar el experimento"
+                    .to_string(),
+            );
         }
 
         let url_crear = format!("{}/api/2.0/mlflow/experiments/create", self.url_base);
@@ -172,7 +193,12 @@ impl ClienteMlflow {
         Ok(datos.run.info.run_id)
     }
 
-    async fn registrar_parametro(&self, id_run: &str, clave: &str, valor: &str) -> Result<(), String> {
+    async fn registrar_parametro(
+        &self,
+        id_run: &str,
+        clave: &str,
+        valor: &str,
+    ) -> Result<(), String> {
         let url = format!("{}/api/2.0/mlflow/runs/log-parameter", self.url_base);
         let resp = self
             .http
@@ -187,7 +213,10 @@ impl ClienteMlflow {
             .map_err(|e| format!("error registrando parametro en MLflow: {e}"))?;
 
         if !resp.status().is_success() {
-            return Err(format!("MLflow rechazo parametro {clave}: {}", resp.status()));
+            return Err(format!(
+                "MLflow rechazo parametro {clave}: {}",
+                resp.status()
+            ));
         }
         Ok(())
     }
@@ -234,5 +263,21 @@ impl ClienteMlflow {
             return Err(format!("MLflow rechazo cierre de run: {}", resp.status()));
         }
         Ok(())
+    }
+}
+
+fn es_experimento_inexistente(error_code: Option<&str>) -> bool {
+    error_code == Some("RESOURCE_DOES_NOT_EXIST")
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::es_experimento_inexistente;
+
+    #[test]
+    fn solo_reconoce_recurso_inexistente_de_mlflow() {
+        assert!(es_experimento_inexistente(Some("RESOURCE_DOES_NOT_EXIST")));
+        assert!(!es_experimento_inexistente(Some("PERMISSION_DENIED")));
+        assert!(!es_experimento_inexistente(None));
     }
 }
