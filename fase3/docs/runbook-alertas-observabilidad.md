@@ -9,6 +9,7 @@
 - Prometheus registró el fallo como `ticketera_grpc_requests_total{method="ObtenerDisponibilidad",code="Internal"}`. El p95 sigue no disponible/`NaN` por insuficiencia de muestras.
 - No hay reglas cargadas (`/api/v1/rules` devolvió `groups: []`) ni Alertmanager activo. El detector RCF y MLflow no están desplegados.
 - No ejecutar compras, reservas, semillas o SQL como prueba sin aprobación del responsable.
+- Verificación SSH de solo lectura más reciente: `pagos-svc` estaba `0/2 Ready` con reinicios por probes; sus logs reportaron autenticación PostgreSQL fallida para `ticketera_admin` y relaciones ausentes. La rotación de credencial fue reportada por el usuario, pero no se inspeccionaron Secrets y no se confirma cuál configuración quedó desincronizada.
 
 ## Acceso seguro
 
@@ -34,6 +35,13 @@ Usa una terminal por túnel y detenerlo con `Ctrl+C` al terminar.
 3. Verificar que el pod tenga anotaciones `prometheus.io/scrape`, `prometheus.io/path` y `prometheus.io/port` correctas.
 4. Si está `up=0`, revisar `kubectl logs` y eventos del pod; no reiniciar por rutina.
 5. Distinguir target caído de ausencia de métricas de aplicación: `up=1` solo confirma que Prometheus scrapea el endpoint.
+
+## Diagnóstico: pagos no Ready o reiniciándose
+
+1. Revisar estado y eventos sin imprimir variables de entorno ni Secrets: `kubectl get pods -n aplicacion -l app.kubernetes.io/name=pagos` y `kubectl describe pod -n aplicacion <pod>`.
+2. Consultar logs recientes y anteriores, filtrando/señalando únicamente errores no sensibles. Si aparece `password authentication failed`, escalar al responsable para sincronizar el valor rotado en el Secret autorizado y la configuración consumidora; nunca revertir la rotación ni mostrar el secreto. Confirmar con el dueño del Deployment si el Secret se consume como variable de entorno: en ese caso, actualizar el Secret no cambia las variables de pods ya existentes y se requiere un rollout controlado autorizado para que lo vuelvan a leer.
+3. Si aparecen `relation ... does not exist`, es un problema separado de esquema. No ejecutar DDL o semillas sin decisión del responsable y plan aprobado.
+4. Tras los cambios autorizados por sus responsables, confirmar ambos pods `Ready` y probes estables; no reiniciar repetidamente como sustituto de resolver la causa.
 
 ## Diagnóstico: gRPC Internal / esquema ausente
 

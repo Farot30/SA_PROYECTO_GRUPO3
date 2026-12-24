@@ -63,6 +63,8 @@ Durante la validación de métricas gRPC se llamó a `ticketera.v1.TicketeraServ
 
 ## Evidencia y límites
 
+Una verificación SSH posterior (2026-12-24 UTC, hora exacta no consolidada) encontró `pagos-svc` en `0/2 Ready`, con fallos de probes y reinicios. Los logs reportaron `password authentication failed` para `ticketera_admin` y errores de relaciones ausentes. El usuario indicó que rotó la contraseña; esto sugiere una posible desincronización entre la credencial vigente y la configuración consumida por la aplicación, pero no se inspeccionaron Secrets ni se confirma la causa exacta. La rotación no debe revertirse; DB/Aplicación debe sincronizar el secreto de manera segura. Esto es un hallazgo operativo adicional, no se afirma que la contraseña sea la única causa de los problemas.
+
 - Evidencia de consola compartida: error `relation "inventario.asientos" does not exist`.
 - Prometheus: targets de inventario `up=1`; gRPC `Internal`; p95 `NaN` por muestras insuficientes.
 - PostgreSQL: bases existentes; cero tablas de usuario según inventario aportado por el responsable; PVC `Bound`.

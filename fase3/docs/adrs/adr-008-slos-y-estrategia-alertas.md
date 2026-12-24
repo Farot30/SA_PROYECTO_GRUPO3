@@ -67,7 +67,20 @@ Alertmanager está deshabilitado y `/api/v1/alertmanagers` devolvió una lista v
 
 ## Criterios de revisión/aprobación
 
+La aprobación no requiere que PostgreSQL ya esté recuperado, pero la medición y activación sí requieren telemetría válida. El equipo puede aprobar el diseño propuesto ahora y conservar el estado de medición como bloqueado.
+
 - Integrante 2 confirma las métricas y qué cuenta como intento elegible/éxito de compra.
-- Equipo aprueba objetivos, ventanas y umbrales.
-- Se valida PromQL contra muestras reales y se calcula el presupuesto de error.
-- Se decide si Alertmanager se habilita y qué canal utilizar.
+- Equipo aprueba o modifica objetivos, ventanas y umbrales.
+- Se valida PromQL contra muestras reales y se calcula el presupuesto de error antes de marcar SLOs medibles.
+- Se decide si Alertmanager se habilita y qué canal utilizar; esto requiere revisar recursos, destinatarios y manejo seguro de secretos.
+
+### Registro de decisión pendiente
+
+| Decisión | Propuesta actual | Responsable de aprobar | Estado |
+|---|---|---|---|
+| Disponibilidad de compra | ≥99% en ventana móvil de 30 días | Equipo + Aplicación | Pendiente |
+| Latencia de reserva | p95 ≤500 ms en ventana de 30 días | Equipo + Aplicación | Pendiente |
+| Alertas Prometheus | Mantener reglas de negocio desactivadas hasta validar señales; evaluar alerta de target por separado | Operación + equipo | Pendiente |
+| Notificaciones | Alertmanager deshabilitado hasta acordar canal, destinatarios y guardia | Equipo | Pendiente |
+
+No cambiar el estado de este ADR a “Aprobado” hasta registrar las decisiones anteriores. La aprobación del diseño no implica que se hayan medido o cumplido los SLOs.
