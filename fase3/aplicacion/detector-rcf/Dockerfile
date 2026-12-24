@@ -1,8 +1,8 @@
-FROM rust:1.83-alpine AS constructor
+FROM rust:1.88-alpine AS constructor
 
 RUN apk add --no-cache musl-dev
 WORKDIR /app
-COPY Cargo.toml ./
+COPY Cargo.toml Cargo.lock ./
 RUN mkdir -p src && echo "fn main() {}" > src/main.rs && cargo build --release && rm -rf src
 COPY src ./src
 RUN touch src/main.rs && cargo build --release
