@@ -9,40 +9,40 @@ spec:
       command: ["sleep"]
       args: ["infinity"]
       resources:
-        requests: { cpu: "50m", memory: "128Mi" }
+        requests: { cpu: "10m", memory: "128Mi" }
         limits:   { cpu: "1500m", memory: "2Gi" }
     - name: rust
       image: rust:1.90
       command: ["sleep"]
       args: ["infinity"]
       resources:
-        requests: { cpu: "50m", memory: "256Mi" }
+        requests: { cpu: "10m", memory: "256Mi" }
         limits:   { cpu: "1500m", memory: "3Gi" }
     - name: maven
       image: maven:3.9-eclipse-temurin-21
       command: ["sleep"]
       args: ["infinity"]
       resources:
-        requests: { cpu: "50m", memory: "256Mi" }
+        requests: { cpu: "10m", memory: "256Mi" }
         limits:   { cpu: "1500m", memory: "2Gi" }
     - name: kaniko
       image: gcr.io/kaniko-project/executor:v1.23.2-debug
       command: ["sleep"]
       args: ["infinity"]
       resources:
-        requests: { cpu: "50m", memory: "256Mi" }
+        requests: { cpu: "10m", memory: "256Mi" }
         limits:   { cpu: "1500m", memory: "4Gi" }
     - name: helm
       image: alpine/helm:3.14.0
       command: ["sleep"]
       args: ["infinity"]
       resources:
-        requests: { cpu: "25m", memory: "64Mi" }
+        requests: { cpu: "10m", memory: "64Mi" }
         limits:   { cpu: "500m", memory: "256Mi" }
     - name: git
       image: alpine/git:latest
       command: ["sleep"]
       args: ["infinity"]
       resources:
-        requests: { cpu: "25m",  memory: "64Mi" }
+        requests: { cpu: "10m",  memory: "64Mi" }
         limits:   { cpu: "200m", memory: "128Mi" }
