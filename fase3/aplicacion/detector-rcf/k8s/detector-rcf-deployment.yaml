@@ -6,10 +6,6 @@ metadata:
   labels:
     app: detector-rcf
     app.kubernetes.io/part-of: ticketera-fase3
-  annotations:
-    prometheus.io/scrape: "true"
-    prometheus.io/port: "9095"
-    prometheus.io/path: "/metrics"
 spec:
   type: ClusterIP
   selector:
@@ -51,7 +47,7 @@ spec:
       containers:
         - name: detector-rcf
           image: us-central1-docker.pkg.dev/project-f5fd43b0-c7aa-47ec-89f/ticketera/detector-rcf:fase3
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - name: http
               containerPort: 9095

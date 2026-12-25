@@ -66,6 +66,8 @@ spec:
             - "0.0.0.0"
             - --port
             - "5000"
+            - --workers
+            - "2"
             - --backend-store-uri
             - sqlite:///mlflow/mlflow.db
             - --default-artifact-root
@@ -80,6 +82,12 @@ spec:
             limits:
               cpu: "500m"
               memory: "512Mi"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            periodSeconds: 10
+            failureThreshold: 30
           readinessProbe:
             httpGet:
               path: /health

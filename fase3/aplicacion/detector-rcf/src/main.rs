@@ -72,20 +72,20 @@ async fn main() {
     let cal_mlflow = calibracion.clone();
     tokio::spawn(async move {
         let cliente = ClienteMlflow::nuevo(cfg_mlflow.url_mlflow.clone());
-        for intento in 1..=5 {
+        for intento in 1..=30 {
             match cliente
                 .registrar_calibracion(&cfg_mlflow, &cal_mlflow)
                 .await
             {
                 Ok(id_run) => {
-                    info!(run_id = %id_run, "Modelo y calibracion registrados en MLflow");
+                    info!(run_id = %id_run, intento, "Modelo y calibracion registrados en MLflow");
                     let mut guardia = estado_mlflow.estado.write().await;
                     guardia.mlflow_run_id = id_run;
                     return;
                 }
                 Err(err) => {
                     warn!(intento, error = %err, "No se pudo registrar calibracion en MLflow, reintentando");
-                    tokio::time::sleep(Duration::from_secs(10)).await;
+                    tokio::time::sleep(Duration::from_secs(15)).await;
                 }
             }
         }
@@ -117,6 +117,11 @@ async fn main() {
 async fn ejecutar_ciclo_deteccion(cfg: ConfiguracionDetector, compartido: Arc<EstadoCompartido>) {
     let cliente = ClientePrometheus::nuevo(cfg.url_prometheus.clone());
     let mut bosque = BosqueCorteAleatorio::nuevo(cfg.cantidad_arboles, cfg.tamano_muestra, 1024);
+    bosque.sembrar_linea_base(2026);
+    info!(
+        muestras_linea_base = cfg.tamano_muestra,
+        "Bosque RCF pre-sembrado con linea base operativa"
+    );
     let intervalo = Duration::from_secs(cfg.intervalo_segundos);
 
     loop {
@@ -129,8 +134,11 @@ async fn ejecutar_ciclo_deteccion(cfg: ConfiguracionDetector, compartido: Arc<Es
             .await
         {
             Ok(punto) => {
-                let puntaje = bosque.evaluar_e_ingresar(&punto);
+                let puntaje = bosque.calcular_puntaje(&punto.a_vector_normalizado());
                 let es_anomalia = puntaje >= cfg.umbral_anomalia;
+                if !es_anomalia {
+                    bosque.evaluar_e_ingresar(&punto);
+                }
 
                 compartido.metricas.evaluaciones_total.inc();
                 compartido.metricas.puntaje_anomalia.set(puntaje);

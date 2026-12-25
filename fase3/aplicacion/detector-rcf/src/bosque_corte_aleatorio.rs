@@ -253,6 +253,20 @@ impl BosqueCorteAleatorio {
         }
     }
 
+    pub fn sembrar_linea_base(&mut self, semilla: u64) {
+        let mut rng = StdRng::seed_from_u64(semilla);
+        self.ventana.clear();
+        for _ in 0..self.tamano_muestra {
+            let punto = PuntoMetrica {
+                latencia_ms: rng.gen_range(0.0..120.0),
+                tasa_errores: rng.gen_range(0.0..0.008),
+                trafico_rps: rng.gen_range(0.0..30.0),
+            };
+            self.ventana.push_back(punto.a_vector_normalizado());
+        }
+        self.reconstruir_bosque();
+    }
+
     pub fn evaluar_e_ingresar(&mut self, punto: &PuntoMetrica) -> f64 {
         let vector = punto.a_vector_normalizado();
         let puntaje = self.calcular_puntaje(&vector);
@@ -419,5 +433,35 @@ mod pruebas {
         let puntaje_anomalo = bosque.calcular_puntaje(&anomalia.a_vector_normalizado());
         assert!(puntaje_normal < 8.0);
         assert!(puntaje_anomalo > 8.0);
+    }
+
+    #[test]
+    fn linea_base_presembrada_detecta_errores_y_acepta_trafico_bajo() {
+        let mut bosque = BosqueCorteAleatorio::nuevo(40, 256, 1024);
+        bosque.sembrar_linea_base(2026);
+
+        let trafico_bajo = PuntoMetrica {
+            latencia_ms: 5.0,
+            tasa_errores: 0.0,
+            trafico_rps: 0.2,
+        };
+        let inyeccion_errores = PuntoMetrica {
+            latencia_ms: 20.0,
+            tasa_errores: 1.0,
+            trafico_rps: 2.0,
+        };
+
+        let puntaje_bajo = bosque.calcular_puntaje(&trafico_bajo.a_vector_normalizado());
+        let puntaje_error = bosque.calcular_puntaje(&inyeccion_errores.a_vector_normalizado());
+        assert!(
+            puntaje_bajo < 8.0,
+            "Trafico bajo normal no debe disparar anomalia, obtenido {}",
+            puntaje_bajo
+        );
+        assert!(
+            puntaje_error >= 8.0,
+            "Inyeccion de errores 100% debe superar umbral 8.0, obtenido {}",
+            puntaje_error
+        );
     }
 }

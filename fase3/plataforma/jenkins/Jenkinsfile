@@ -86,6 +86,17 @@ pipeline {
       }
     }
 
+    stage('Test Rust (Detector RCF)') {
+      steps {
+        container('rust') {
+          dir('fase3/aplicacion/detector-rcf') {
+            sh 'cargo test --locked'
+            sh 'rm -rf target'
+          }
+        }
+      }
+    }
+
     stage('Test Java (Pagos)') {
       steps {
         container('maven') {
@@ -129,6 +140,14 @@ pipeline {
               --context="${BASE_DIR}" \
               --dockerfile="${BASE_DIR}/aplicacion/pagos-svc/Dockerfile" \
               --destination="${REGISTRY}/pagos:${IMAGE_TAG_EFFECTIVE}" \
+              --cache=true --cleanup --snapshot-mode=redo --use-new-run
+
+            echo "Construyendo y publicando detector-rcf..."
+            /kaniko/executor \
+              --context="fase3/aplicacion/detector-rcf" \
+              --dockerfile="fase3/aplicacion/detector-rcf/Dockerfile" \
+              --destination="${REGISTRY}/detector-rcf:${IMAGE_TAG_EFFECTIVE}" \
+              --destination="${REGISTRY}/detector-rcf:fase3" \
               --cache=true --cleanup --snapshot-mode=redo --use-new-run
           '''
         }

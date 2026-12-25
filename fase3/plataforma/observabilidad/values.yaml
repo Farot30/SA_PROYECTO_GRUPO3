@@ -14,9 +14,8 @@ alertmanager:
       secretName: alertmanager-webhook-secret
       mountPath: /etc/alertmanager/secrets
       readOnly: true
-
-alertmanagerFiles:
-  alertmanager.yml:
+  config:
+    enabled: true
     global:
       resolve_timeout: 5m
     route:
