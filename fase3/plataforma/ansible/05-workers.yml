@@ -1,0 +1,17 @@
+---
+- name: Unir nodos worker al clúster de Kubernetes
+  hosts: workers
+  become: true
+  tasks:
+    - name: Verificar si el nodo ya pertenece al clúster
+      ansible.builtin.stat:
+        path: /etc/kubernetes/kubelet.conf
+      register: kubelet_conf
+
+    - name: Ejecutar kubeadm join para workers
+      ansible.builtin.command: >
+        {{ hostvars['K8S_TOKEN_HOLDER']['join_command'] }}
+        --node-name={{ inventory_hostname }}
+      when:
+        - not kubelet_conf.stat.exists
+        - hostvars['K8S_TOKEN_HOLDER']['join_command'] is defined

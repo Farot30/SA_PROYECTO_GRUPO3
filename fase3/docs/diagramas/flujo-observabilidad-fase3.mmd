@@ -1,0 +1,45 @@
+flowchart LR
+    subgraph Aplicacion["Namespace aplicacion"]
+        Mono["Monolito Go\nMetricas :9090 | Logs JSON | OTLP"]
+        Inv["Inventario Rust\nMetricas :9091 | Logs JSON | OTLP"]
+        Pag["Pagos Java\nActuator :9092 | Logs JSON | OTLP"]
+        RCF["Detector RCF Rust\nPuntaje :9095 | MLflow"]
+    end
+
+    subgraph Plataforma["Namespace plataforma"]
+        KExp["Kafka Exporter\n:9404/metrics"]
+        Envoy["Envoy Gateway\ngRPC-Web y TLS"]
+    end
+
+    subgraph Observabilidad["Namespace observabilidad"]
+        Prom["Prometheus Server\nSLOs y Reglas"]
+        AM["Alertmanager\nWebhook gratuito"]
+        Promtail["Promtail DaemonSet\nExtrae correlation_id y trace_id"]
+        Loki["Loki\nLogs JSON indexados"]
+        Otel["OTel Collector\nOTLP 4317 y 4318"]
+        Jaeger["Jaeger\nTrazas gRPC y Kafka"]
+        Graf["Grafana\nCorrelacion metrica, log y traza"]
+    end
+
+    Mono -->|scrape| Prom
+    Inv -->|scrape| Prom
+    Pag -->|scrape| Prom
+    RCF -->|scrape| Prom
+    KExp -->|scrape| Prom
+    Prom -->|evalua reglas| AM
+    AM -->|notificacion| Canal["Canal gratuito Discord / Telegram / Correo"]
+
+    Mono -->|stdout JSON| Promtail
+    Inv -->|stdout JSON| Promtail
+    Pag -->|stdout JSON| Promtail
+    Promtail -->|push| Loki
+
+    Mono -->|OTLP| Otel
+    Inv -->|OTLP| Otel
+    Pag -->|OTLP| Otel
+    Otel -->|export| Jaeger
+
+    Graf -->|PromQL| Prom
+    Graf -->|LogQL por correlation_id| Loki
+    Graf -->|TraceID desde log| Jaeger
+    Envoy -.->|traza W3C| Mono

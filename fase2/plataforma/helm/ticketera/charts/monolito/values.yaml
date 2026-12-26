@@ -57,3 +57,7 @@ securityContext:
   seccompProfile:
     type: RuntimeDefault
 fullnameOverride: monolito
+
+env:
+  - name: METRICS_PORT
+    value: "9090"

@@ -1,0 +1,111 @@
+---
+- name: Inicializar el control-plane principal de Kubernetes y red CNI (Calico)
+  hosts: control_plane[0]
+  become: true
+  vars:
+    is_ha_cluster: "{{ (groups['control_plane'] | length) > 1 }}"
+    effective_cp_endpoint: "{{ control_plane_endpoint if (control_plane_endpoint | default('') | length > 0) else (private_ip ~ ':' ~ k8s_api_port) }}"
+  tasks:
+    - name: Verificar si el clúster ya está inicializado
+      ansible.builtin.stat:
+        path: /etc/kubernetes/admin.conf
+      register: k8s_admin_conf
+
+    - name: Construir argumentos base para kubeadm init
+      ansible.builtin.set_fact:
+        kubeadm_init_ha_args: >-
+          {% if is_ha_cluster | bool -%}
+          --control-plane-endpoint={{ effective_cp_endpoint }} --upload-certs
+          {%- else -%}
+          {%- endif %}
+
+    - name: Ejecutar kubeadm init en el control-plane principal
+      ansible.builtin.command: >
+        kubeadm init
+        --apiserver-advertise-address={{ private_ip }}
+        --apiserver-cert-extra-sans={{ private_ip }},{{ ansible_host }},{{ ingress_public_ip }},{{ sslip_domain }}
+        --pod-network-cidr={{ pod_network_cidr }}
+        --service-cidr={{ service_cidr }}
+        --node-name={{ inventory_hostname }}
+        {{ kubeadm_init_ha_args }}
+      when: not k8s_admin_conf.stat.exists
+
+    - name: Crear directorio .kube para el usuario {{ ansible_user }}
+      ansible.builtin.file:
+        path: /home/{{ ansible_user }}/.kube
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0700"
+
+    - name: Copiar admin.conf a /home/{{ ansible_user }}/.kube/config
+      ansible.builtin.copy:
+        src: /etc/kubernetes/admin.conf
+        dest: /home/{{ ansible_user }}/.kube/config
+        remote_src: true
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+
+    - name: Instalar CNI Calico ({{ calico_version }}) para soportar NetworkPolicies
+      ansible.builtin.command: >
+        kubectl apply -f https://raw.githubusercontent.com/projectcalico/calico/{{ calico_version }}/manifests/calico.yaml
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      register: calico_apply
+      changed_when: "'created' in calico_apply.stdout or 'configured' in calico_apply.stdout"
+
+    - name: Generar comando kubeadm join para los workers
+      ansible.builtin.command: kubeadm token create --print-join-command
+      register: join_command_raw
+      changed_when: false
+
+    - name: Subir certificados y obtener certificate-key para control-planes secundarios (HA)
+      ansible.builtin.shell: kubeadm init phase upload-certs --upload-certs | tail -n 1
+      register: cert_key_raw
+      when: is_ha_cluster | bool
+      changed_when: false
+
+    - name: Guardar comandos join en un host ficticio accesible por control-planes y workers
+      ansible.builtin.add_host:
+        name: "K8S_TOKEN_HOLDER"
+        join_command: "{{ join_command_raw.stdout | trim }}"
+        certificate_key: "{{ cert_key_raw.stdout | default('') | trim }}"
+
+- name: Unir control-planes secundarios al clúster en modo HA (etcd apilado)
+  hosts: control_plane[1:]
+  become: true
+  serial: 1
+  tasks:
+    - name: Verificar si el control-plane secundario ya está inicializado
+      ansible.builtin.stat:
+        path: /etc/kubernetes/admin.conf
+      register: secondary_admin_conf
+
+    - name: Ejecutar kubeadm join --control-plane
+      ansible.builtin.command: >
+        {{ hostvars['K8S_TOKEN_HOLDER']['join_command'] }}
+        --control-plane
+        --certificate-key {{ hostvars['K8S_TOKEN_HOLDER']['certificate_key'] }}
+        --apiserver-advertise-address={{ private_ip }}
+        --node-name={{ inventory_hostname }}
+      when:
+        - not secondary_admin_conf.stat.exists
+        - hostvars['K8S_TOKEN_HOLDER']['certificate_key'] | length > 0
+
+    - name: Crear directorio .kube para el usuario {{ ansible_user }}
+      ansible.builtin.file:
+        path: /home/{{ ansible_user }}/.kube
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0700"
+
+    - name: Copiar admin.conf a /home/{{ ansible_user }}/.kube/config
+      ansible.builtin.copy:
+        src: /etc/kubernetes/admin.conf
+        dest: /home/{{ ansible_user }}/.kube/config
+        remote_src: true
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"

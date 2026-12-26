@@ -1,0 +1,28 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ticketera-mlflow-ingress
+  namespace: aplicacion
+  labels:
+    app: mlflow
+    app.kubernetes.io/part-of: ticketera-fase3
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - mlflow.34.173.247.9.sslip.io
+      secretName: tls-mlflow-ticketera
+  rules:
+    - host: mlflow.34.173.247.9.sslip.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mlflow
+                port:
+                  number: 5000

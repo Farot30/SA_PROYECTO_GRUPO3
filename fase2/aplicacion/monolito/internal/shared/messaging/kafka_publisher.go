@@ -6,7 +6,11 @@ import (
 
 	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/correlation"
 	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/outbox"
+	"github.com/SA-PROYECTO-GRUPO3/ticketera-monolito/internal/shared/trazas"
 	"github.com/segmentio/kafka-go"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const EventIDHeader = "x-event-id"
@@ -31,8 +35,23 @@ func NewKafkaPublisher(brokers []string, codec *AvroCodec) *KafkaPublisher {
 }
 
 func (p *KafkaPublisher) Publish(ctx context.Context, msg outbox.Message) error {
-	value, err := p.codec.EncodeFromOutboxJSON(ctx, msg.EventType, msg.Payload)
+	trazador := otel.Tracer("monolito-kafka")
+	ctxSpan, span := trazador.Start(
+		ctx,
+		"kafka.publicar."+msg.Topic,
+		trace.WithSpanKind(trace.SpanKindProducer),
+		trace.WithAttributes(
+			attribute.String("messaging.system", "kafka"),
+			attribute.String("messaging.destination.name", msg.Topic),
+			attribute.String("ticketera.evento", msg.EventType),
+			attribute.String("ticketera.correlation_id", msg.CorrelationID),
+		),
+	)
+	defer span.End()
+
+	value, err := p.codec.EncodeFromOutboxJSON(ctxSpan, msg.EventType, msg.Payload)
 	if err != nil {
+		span.RecordError(err)
 		return err
 	}
 
@@ -45,8 +64,9 @@ func (p *KafkaPublisher) Publish(ctx context.Context, msg outbox.Message) error 
 			Value: []byte(msg.CorrelationID),
 		})
 	}
+	trazas.InyectarEnCabecerasKafka(ctxSpan, &headers)
 
-	return p.writer.WriteMessages(ctx, kafka.Message{
+	return p.writer.WriteMessages(ctxSpan, kafka.Message{
 		Topic:   msg.Topic,
 		Key:     []byte(msg.AggregateID),
 		Value:   value,

@@ -1,11 +1,13 @@
 use crate::domain::{InventarioError, Reserva};
 use crate::metrics::AppMetrics;
 use crate::repository::PostgresInventarioRepo;
+use crate::trazas::{adjuntar_contexto_a_span, extraer_contexto_grpc, obtener_trace_id_span};
 use chrono::Utc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::Semaphore;
 use tonic::{Request, Response, Status};
+use tracing::Instrument;
 
 pub mod pb {
     tonic::include_proto!("ticketera.v1");
@@ -101,40 +103,55 @@ impl TicketeraService for InventarioGrpcService {
     ) -> Result<Response<pb::ObtenerDisponibilidadResponse>, Status> {
         let started = Instant::now();
         let _permit = self.try_acquire_permit()?;
-        let evento_id = request.into_inner().evento_id;
-        if evento_id.trim().is_empty() {
-            self.record_red("ObtenerDisponibilidad", started, tonic::Code::InvalidArgument);
-            return Err(Status::invalid_argument("evento_id es requerido"));
-        }
+        let corr_id = extract_correlation(&request);
+        let ctx_remoto = extraer_contexto_grpc(request.metadata());
+        let span = tracing::info_span!(
+            "grpc.obtener_disponibilidad",
+            correlation_id = %corr_id
+        );
+        adjuntar_contexto_a_span(&span, ctx_remoto);
+        let trace_id = obtener_trace_id_span(&span);
 
-        let res = tokio::time::timeout(self.db_timeout, self.repo.listar_asientos_por_evento(&evento_id))
-            .await
-            .map_err(|_| Status::deadline_exceeded("timeout consultando disponibilidad"))?;
-
-        match res {
-            Ok(asientos) => {
-                self.record_red("ObtenerDisponibilidad", started, tonic::Code::Ok);
-                Ok(Response::new(pb::ObtenerDisponibilidadResponse {
-                    evento_id,
-                    asientos: asientos
-                        .into_iter()
-                        .map(|a| pb::Asiento {
-                            asiento_id: a.id,
-                            zona_id: a.zona_id,
-                            fila: a.fila,
-                            numero: a.numero,
-                            precio: a.precio,
-                            estado: a.estado.as_str().to_string(),
-                        })
-                        .collect(),
-                }))
+        async move {
+            let evento_id = request.into_inner().evento_id;
+            if evento_id.trim().is_empty() {
+                self.record_red("ObtenerDisponibilidad", started, tonic::Code::InvalidArgument);
+                return Err(Status::invalid_argument("evento_id es requerido"));
             }
-            Err(e) => {
-                let st = self.map_err(e);
-                self.record_red("ObtenerDisponibilidad", started, st.code());
-                Err(st)
+
+            let res = tokio::time::timeout(self.db_timeout, self.repo.listar_asientos_por_evento(&evento_id))
+                .await
+                .map_err(|_| Status::deadline_exceeded("timeout consultando disponibilidad"))?;
+
+            match res {
+                Ok(asientos) => {
+                    tracing::info!(correlation_id = %corr_id, trace_id = %trace_id, evento_id = %evento_id, "disponibilidad consultada");
+                    self.record_red("ObtenerDisponibilidad", started, tonic::Code::Ok);
+                    Ok(Response::new(pb::ObtenerDisponibilidadResponse {
+                        evento_id,
+                        asientos: asientos
+                            .into_iter()
+                            .map(|a| pb::Asiento {
+                                asiento_id: a.id,
+                                zona_id: a.zona_id,
+                                fila: a.fila,
+                                numero: a.numero,
+                                precio: a.precio,
+                                estado: a.estado.as_str().to_string(),
+                            })
+                            .collect(),
+                    }))
+                }
+                Err(e) => {
+                    tracing::error!(correlation_id = %corr_id, trace_id = %trace_id, error = %e, "error consultando disponibilidad");
+                    let st = self.map_err(e);
+                    self.record_red("ObtenerDisponibilidad", started, st.code());
+                    Err(st)
+                }
             }
         }
+        .instrument(span)
+        .await
     }
 
     async fn reservar_asiento(
@@ -144,54 +161,68 @@ impl TicketeraService for InventarioGrpcService {
         let started = Instant::now();
         let _permit = self.try_acquire_permit()?;
         let corr_id = extract_correlation(&request);
-        let req = request.into_inner();
+        let ctx_remoto = extraer_contexto_grpc(request.metadata());
+        let span = tracing::info_span!(
+            "grpc.reservar_asiento",
+            correlation_id = %corr_id
+        );
+        adjuntar_contexto_a_span(&span, ctx_remoto);
+        let trace_id = obtener_trace_id_span(&span);
 
-        if req.evento_id.trim().is_empty()
-            || req.asiento_id.trim().is_empty()
-            || req.usuario_id.trim().is_empty()
-        {
-            self.record_red("ReservarAsiento", started, tonic::Code::InvalidArgument);
-            return Err(Status::invalid_argument(
-                "evento_id, asiento_id y usuario_id son requeridos",
-            ));
+        async move {
+            let req = request.into_inner();
+
+            if req.evento_id.trim().is_empty()
+                || req.asiento_id.trim().is_empty()
+                || req.usuario_id.trim().is_empty()
+            {
+                self.record_red("ReservarAsiento", started, tonic::Code::InvalidArgument);
+                return Err(Status::invalid_argument(
+                    "evento_id, asiento_id y usuario_id son requeridos",
+                ));
+            }
+
+            let work = async {
+                let asiento = self
+                    .repo
+                    .obtener_asiento_por_id(&req.evento_id, &req.asiento_id)
+                    .await?;
+                let now = Utc::now();
+                if !asiento.esta_disponible(now) {
+                    return Err(InventarioError::AsientoNoDisponible);
+                }
+                let reserva = Reserva::nueva(&asiento, req.usuario_id, now);
+                self.repo
+                    .reservar_asiento_optimista(&reserva, asiento.version, &corr_id)
+                    .await?;
+                Ok::<Reserva, InventarioError>(reserva)
+            };
+
+            let res = tokio::time::timeout(self.db_timeout, work)
+                .await
+                .map_err(|_| Status::deadline_exceeded("timeout reservando asiento"))?;
+
+            match res {
+                Ok(reserva) => {
+                    tracing::info!(correlation_id = %corr_id, trace_id = %trace_id, reserva_id = %reserva.id, "asiento reservado");
+                    self.record_red("ReservarAsiento", started, tonic::Code::Ok);
+                    Ok(Response::new(pb::ReservarAsientoResponse {
+                        reserva_id: reserva.id,
+                        asiento_id: reserva.asiento_id,
+                        estado: reserva.estado.as_str().to_string(),
+                        expira_en_iso: reserva.expira_en.to_rfc3339(),
+                    }))
+                }
+                Err(e) => {
+                    tracing::error!(correlation_id = %corr_id, trace_id = %trace_id, error = %e, "error reservando asiento");
+                    let st = self.map_err(e);
+                    self.record_red("ReservarAsiento", started, st.code());
+                    Err(st)
+                }
+            }
         }
-
-        let work = async {
-            let asiento = self
-                .repo
-                .obtener_asiento_por_id(&req.evento_id, &req.asiento_id)
-                .await?;
-            let now = Utc::now();
-            if !asiento.esta_disponible(now) {
-                return Err(InventarioError::AsientoNoDisponible);
-            }
-            let reserva = Reserva::nueva(&asiento, req.usuario_id, now);
-            self.repo
-                .reservar_asiento_optimista(&reserva, asiento.version, &corr_id)
-                .await?;
-            Ok::<Reserva, InventarioError>(reserva)
-        };
-
-        let res = tokio::time::timeout(self.db_timeout, work)
-            .await
-            .map_err(|_| Status::deadline_exceeded("timeout reservando asiento"))?;
-
-        match res {
-            Ok(reserva) => {
-                self.record_red("ReservarAsiento", started, tonic::Code::Ok);
-                Ok(Response::new(pb::ReservarAsientoResponse {
-                    reserva_id: reserva.id,
-                    asiento_id: reserva.asiento_id,
-                    estado: reserva.estado.as_str().to_string(),
-                    expira_en_iso: reserva.expira_en.to_rfc3339(),
-                }))
-            }
-            Err(e) => {
-                let st = self.map_err(e);
-                self.record_red("ReservarAsiento", started, st.code());
-                Err(st)
-            }
-        }
+        .instrument(span)
+        .await
     }
 
     async fn crear_orden(
@@ -206,6 +237,13 @@ impl TicketeraService for InventarioGrpcService {
         _request: Request<pb::ConsultarOrdenRequest>,
     ) -> Result<Response<pb::ConsultarOrdenResponse>, Status> {
         Err(Status::unimplemented("ConsultarOrden pertenece al Monolito (Órdenes)"))
+    }
+
+    async fn validar_boleto(
+        &self,
+        _request: Request<pb::ValidarBoletoRequest>,
+    ) -> Result<Response<pb::ValidarBoletoResponse>, Status> {
+        Err(Status::unimplemented("ValidarBoleto pertenece al Monolito"))
     }
 }
 

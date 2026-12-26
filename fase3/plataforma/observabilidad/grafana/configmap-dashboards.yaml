@@ -1,0 +1,259 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+  namespace: observabilidad
+  labels:
+    app.kubernetes.io/part-of: ticketera-fase3
+data:
+  negocio.json: |
+    {
+      "uid": "ticketera-negocio",
+      "title": "Ticketera - Negocio: ventas y asientos",
+      "schemaVersion": 39,
+      "version": 2,
+      "refresh": "10s",
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Asientos vendidos por inventario",
+          "gridPos": {"x": 0, "y": 0, "w": 8, "h": 6},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "max(ticketera_asientos_vendidos_total{namespace=\"aplicacion\"})", "legendFormat": "vendidos"}
+          ]
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "Asientos disponibles",
+          "gridPos": {"x": 8, "y": 0, "w": 8, "h": 6},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "max(ticketera_asientos_disponibles{namespace=\"aplicacion\"})", "legendFormat": "disponibles"}
+          ]
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "Ventas confirmadas por minuto",
+          "gridPos": {"x": 0, "y": 6, "w": 16, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "max(rate(ticketera_asientos_vendidos_total{namespace=\"aplicacion\"}[5m])) * 60", "legendFormat": "asientos/min"}
+          ]
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "Conflictos de concurrencia por minuto",
+          "gridPos": {"x": 0, "y": 14, "w": 16, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "max(rate(ticketera_reservas_conflicto_total{namespace=\"aplicacion\"}[5m])) * 60", "legendFormat": "conflictos/min"}
+          ]
+        }
+      ]
+    }
+  tecnico.json: |
+    {
+      "uid": "ticketera-tecnico",
+      "title": "Ticketera - Tecnico: gRPC, Kafka y nodos",
+      "schemaVersion": 39,
+      "version": 2,
+      "refresh": "10s",
+      "panels": [
+        {
+          "id": 1,
+          "type": "timeseries",
+          "title": "Tasa gRPC por servicio y metodo",
+          "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "sum by (service, method) (rate(ticketera_grpc_requests_total[5m]))", "legendFormat": "{{service}} {{method}}"}
+          ]
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "Errores gRPC por servicio y metodo",
+          "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "sum by (service, method) (rate(ticketera_grpc_requests_total{code!~\"OK|Ok\"}[5m]))", "legendFormat": "{{service}} {{method}}"}
+          ]
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "Latencia gRPC p95",
+          "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "histogram_quantile(0.95, sum by (le, service, method) (rate(ticketera_grpc_request_duration_seconds_bucket[5m])))", "legendFormat": "p95 {{service}} {{method}}"}
+          ]
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "Kafka brokers activos",
+          "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "kafka_brokers", "legendFormat": "brokers"}
+          ]
+        },
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "Kafka lag de consumidores",
+          "gridPos": {"x": 0, "y": 16, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "sum by (consumergroup, topic) (kafka_consumergroup_lag)", "legendFormat": "{{consumergroup}} {{topic}}"}
+          ]
+        },
+        {
+          "id": 6,
+          "type": "timeseries",
+          "title": "Uso de CPU por nodo",
+          "gridPos": {"x": 12, "y": 16, "w": 12, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)", "legendFormat": "{{instance}}"}
+          ]
+        }
+      ]
+    }
+  slos-y-rcf.json: |
+    {
+      "uid": "ticketera-slos-rcf",
+      "title": "Ticketera - SLOs, Presupuesto de Error y Detector RCF",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "10s",
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "SLO 1: Disponibilidad de compra CrearOrden",
+          "gridPos": {"x": 0, "y": 0, "w": 8, "h": 6},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {
+              "expr": "100 * (1 - (sum(rate(ticketera_grpc_requests_total{method=~\".*CrearOrden.*\",code!=\"OK\",code!=\"Ok\"}[5m])) / clamp_min(sum(rate(ticketera_grpc_requests_total{method=~\".*CrearOrden.*\"}[5m])), 0.001)))",
+              "legendFormat": "disponibilidad %"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {"color": "red", "value": null},
+                  {"color": "green", "value": 99}
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "SLO 2: Latencia p95 ReservarAsiento",
+          "gridPos": {"x": 8, "y": 0, "w": 8, "h": 6},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.95, sum by (le) (rate(ticketera_grpc_request_duration_seconds_bucket{method=~\".*ReservarAsiento.*\"}[5m]))) * 1000",
+              "legendFormat": "p95 ms"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ms",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {"color": "green", "value": null},
+                  {"color": "red", "value": 500}
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "Presupuesto de error restante SLO 1",
+          "gridPos": {"x": 16, "y": 0, "w": 8, "h": 6},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {
+              "expr": "100 * clamp_min(1 - ((sum(rate(ticketera_grpc_requests_total{method=~\".*CrearOrden.*\",code!=\"OK\",code!=\"Ok\"}[5m])) / clamp_min(sum(rate(ticketera_grpc_requests_total{method=~\".*CrearOrden.*\"}[5m])), 0.001)) / 0.01), 0)",
+              "legendFormat": "presupuesto restante %"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {"color": "red", "value": null},
+                  {"color": "yellow", "value": 25},
+                  {"color": "green", "value": 50}
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "Puntaje Random Cut Forest vs Umbral",
+          "gridPos": {"x": 0, "y": 6, "w": 16, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "ticketera_rcf_puntaje_anomalia", "legendFormat": "puntaje RCF"},
+            {"expr": "ticketera_rcf_umbral_anomalia", "legendFormat": "umbral configurado"}
+          ],
+          "options": {
+            "tooltip": {"mode": "multi"}
+          },
+          "fieldConfig": {
+            "defaults": {
+              "links": [
+                {
+                  "title": "Ver logs de aplicacion en Loki",
+                  "url": "/explore?left=%5B%22now-15m%22,%22now%22,%22Loki%22,%7B%22expr%22:%22%7Bnamespace%3D%5C%22aplicacion%5C%22%7D%22%7D%5D"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": 5,
+          "type": "stat",
+          "title": "Estado de anomalia RCF",
+          "gridPos": {"x": 16, "y": 6, "w": 8, "h": 8},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "ticketera_rcf_anomalia_detectada", "legendFormat": "anomalia activa"}
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {"color": "green", "value": null},
+                  {"color": "red", "value": 1}
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }

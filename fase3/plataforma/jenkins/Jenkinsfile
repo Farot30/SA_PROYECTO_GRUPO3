@@ -1,0 +1,217 @@
+pipeline {
+  agent {
+    kubernetes {
+      yamlFile 'fase3/plataforma/jenkins/agent-pod.yaml'
+    }
+  }
+
+  options {
+    timestamps()
+    disableConcurrentBuilds()
+  }
+
+  parameters {
+    string(
+      name: 'REGISTRY',
+      defaultValue: 'us-central1-docker.pkg.dev/project-f5fd43b0-c7aa-47ec-89f/ticketera',
+      description: 'URL de Artifact Registry (ej. us-central1-docker.pkg.dev/<PROJECT_ID>/ticketera). Vacío = omite build/push.'
+    )
+    string(
+      name: 'IMAGE_TAG',
+      defaultValue: '',
+      description: 'Tag de imagen Docker. Vacío = GIT_COMMIT_SHORT.'
+    )
+    choice(
+      name: 'DEPLOY_ENV',
+      choices: ['none', 'staging', 'prod'],
+      description: 'Entorno a desplegar con Helm. none = solo CI (test + lint).'
+    )
+    string(
+      name: 'BASE_DIR',
+      defaultValue: 'fase2',
+      description: 'Carpeta base del código de aplicación y contratos (fase2 o fase3).'
+    )
+    string(
+      name: 'HELM_CHART_PATH',
+      defaultValue: 'fase3/plataforma/helm/ticketera',
+      description: 'Ruta del chart Helm de producción.'
+    )
+    string(
+      name: 'HELM_RELEASE',
+      defaultValue: 'ticketera',
+      description: 'Nombre del release de Helm.'
+    )
+    string(
+      name: 'HELM_NAMESPACE',
+      defaultValue: 'aplicacion',
+      description: 'Namespace destino en Kubernetes.'
+    )
+  }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+        container('git') {
+          sh "git config --global --add safe.directory '*' && git rev-parse --short HEAD > .git_short"
+        }
+        script {
+          env.GIT_COMMIT_SHORT = readFile('.git_short').trim()
+          env.IMAGE_TAG_EFFECTIVE = params.IMAGE_TAG ?: env.GIT_COMMIT_SHORT
+          echo "Commit=${env.GIT_COMMIT_SHORT} | Tag=${env.IMAGE_TAG_EFFECTIVE} | BaseDir=${params.BASE_DIR} | Env=${params.DEPLOY_ENV}"
+        }
+      }
+    }
+
+    stage('Test Go (Monolito)') {
+      steps {
+        container('golang') {
+          dir("${params.BASE_DIR}/aplicacion/monolito") {
+            sh 'go test ./...'
+            sh 'go build -buildvcs=false ./cmd/monolito'
+          }
+        }
+      }
+    }
+
+    stage('Test Rust (Inventario)') {
+      steps {
+        container('rust') {
+          dir("${params.BASE_DIR}/aplicacion/inventario-svc") {
+            sh 'command -v protoc >/dev/null 2>&1 || (apt-get update -qq && apt-get install -y -qq --no-install-recommends protobuf-compiler)'
+            sh 'cargo test --locked'
+            sh 'rm -rf target'
+          }
+        }
+      }
+    }
+
+    stage('Test Rust (Detector RCF)') {
+      steps {
+        container('rust') {
+          dir('fase3/aplicacion/detector-rcf') {
+            sh 'cargo test --locked'
+            sh 'rm -rf target'
+          }
+        }
+      }
+    }
+
+    stage('Test Java (Pagos)') {
+      steps {
+        container('maven') {
+          dir("${params.BASE_DIR}/aplicacion/pagos-svc") {
+            sh 'mvn -B test'
+            sh 'mvn -B -DskipTests package'
+            sh 'rm -rf target'
+          }
+        }
+      }
+    }
+
+    stage('Build & Push Images (Artifact Registry)') {
+      when { expression { params.REGISTRY?.trim() } }
+      steps {
+        container('kaniko') {
+          sh '''
+            set -eu
+            export DOCKER_CONFIG=/kaniko/.docker
+            mkdir -p "$DOCKER_CONFIG"
+            REGISTRY_HOST="${REGISTRY%%/*}"
+            # Autenticación sin llave JSON usando el Metadata Server de GCP (SA de las VMs: ticketera-f3-nodes-sa)
+            printf '{"credHelpers":{"%s":"gcr"}}' "$REGISTRY_HOST" > "$DOCKER_CONFIG/config.json"
+
+            echo "Construyendo y publicando monolito..."
+            /kaniko/executor \
+              --context="${BASE_DIR}/aplicacion/monolito" \
+              --dockerfile="${BASE_DIR}/aplicacion/monolito/Dockerfile" \
+              --destination="${REGISTRY}/monolito:${IMAGE_TAG_EFFECTIVE}" \
+              --cache=true --cleanup --snapshot-mode=redo --use-new-run
+
+            echo "Construyendo y publicando inventario..."
+            /kaniko/executor \
+              --context="${BASE_DIR}" \
+              --dockerfile="${BASE_DIR}/aplicacion/inventario-svc/Dockerfile" \
+              --destination="${REGISTRY}/inventario:${IMAGE_TAG_EFFECTIVE}" \
+              --cache=true --cleanup --snapshot-mode=redo --use-new-run
+
+            echo "Construyendo y publicando pagos..."
+            /kaniko/executor \
+              --context="${BASE_DIR}" \
+              --dockerfile="${BASE_DIR}/aplicacion/pagos-svc/Dockerfile" \
+              --destination="${REGISTRY}/pagos:${IMAGE_TAG_EFFECTIVE}" \
+              --cache=true --cleanup --snapshot-mode=redo --use-new-run
+
+            echo "Construyendo y publicando detector-rcf..."
+            /kaniko/executor \
+              --context="fase3/aplicacion/detector-rcf" \
+              --dockerfile="fase3/aplicacion/detector-rcf/Dockerfile" \
+              --destination="${REGISTRY}/detector-rcf:${IMAGE_TAG_EFFECTIVE}" \
+              --destination="${REGISTRY}/detector-rcf:fase3" \
+              --cache=true --cleanup --snapshot-mode=redo --use-new-run
+          '''
+        }
+      }
+    }
+
+    stage('Helm Lint & Template') {
+      steps {
+        container('helm') {
+          sh '''
+            set -eu
+            helm lint "${HELM_CHART_PATH}"
+            helm template "${HELM_RELEASE}" "${HELM_CHART_PATH}" > /tmp/render.yaml
+            grep -c "^kind: Deployment" /tmp/render.yaml
+            grep -c "^kind: Service" /tmp/render.yaml
+            grep -c "^kind: PodDisruptionBudget" /tmp/render.yaml
+          '''
+        }
+      }
+    }
+
+    stage('Deploy (Helm)') {
+      when { expression { params.DEPLOY_ENV != 'none' } }
+      steps {
+        script {
+          if (!params.REGISTRY?.trim()) {
+            error("REGISTRY es obligatorio cuando DEPLOY_ENV != 'none'.")
+          }
+          env.KUBE_CRED_ID = params.DEPLOY_ENV == 'prod' ? 'kubeconfig-prod' : 'kubeconfig-staging'
+        }
+        withCredentials([file(credentialsId: "${env.KUBE_CRED_ID}", variable: 'KUBECONFIG')]) {
+          container('helm') {
+            sh '''
+              set -eu
+              helm upgrade --install "${HELM_RELEASE}" "${HELM_CHART_PATH}" \
+                -n "${HELM_NAMESPACE}" --create-namespace \
+                --atomic --timeout 5m \
+                --set global.registry="${REGISTRY}" \
+                --set global.imageTag="${IMAGE_TAG_EFFECTIVE}"
+            '''
+          }
+        }
+      }
+    }
+
+    stage('Verify Rollout') {
+      when { expression { params.DEPLOY_ENV != 'none' } }
+      steps {
+        withCredentials([file(credentialsId: "${env.KUBE_CRED_ID}", variable: 'KUBECONFIG')]) {
+          container('helm') {
+            sh '''
+              set -eu
+              helm status "${HELM_RELEASE}" -n "${HELM_NAMESPACE}"
+              helm history "${HELM_RELEASE}" -n "${HELM_NAMESPACE}" | tail -n 5
+            '''
+          }
+        }
+      }
+    }
+  }
+
+  post {
+    always {
+      echo "Pipeline ${env.JOB_NAME} #${env.BUILD_NUMBER} (${params.DEPLOY_ENV}) - tag=${env.IMAGE_TAG_EFFECTIVE}"
+    }
+  }
+}

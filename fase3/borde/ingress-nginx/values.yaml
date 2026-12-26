@@ -1,0 +1,20 @@
+controller:
+  kind: DaemonSet
+  hostNetwork: true
+  dnsPolicy: ClusterFirstWithHostNet
+  service:
+    enabled: false
+  nodeSelector:
+    ticketera.io/ingress: "true"
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+  config:
+    use-forwarded-headers: "true"
+    compute-full-forwarded-for: "true"
+    proxy-body-size: "16m"
+  metrics:
+    enabled: true
+  admissionWebhooks:
+    enabled: true

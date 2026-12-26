@@ -57,3 +57,7 @@ func (s *Service) EmitirBoleto(ctx context.Context, cmd EmitirBoletoCmd) (domain
 	}
 	return boleto, nil
 }
+
+func (s *Service) ValidarBoleto(ctx context.Context, codigoQR string, validadorID string) (domain.ResultadoValidacion, error) {
+	return s.repo.MarcarComoUsado(ctx, codigoQR, validadorID)
+}

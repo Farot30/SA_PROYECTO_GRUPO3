@@ -1,0 +1,49 @@
+# Valores de producción para el clúster Kubernetes en Google Cloud (Fase 3)
+# Uso:
+#   helm upgrade --install ticketera fase3/plataforma/helm/ticketera \
+#     -n aplicacion --create-namespace \
+#     -f fase3/plataforma/helm/ticketera/values-prod.yaml \
+#     --set global.registry="us-central1-docker.pkg.dev/<PROJECT_ID>/ticketera-f3" \
+#     --set global.imageTag="<GIT_COMMIT_SHORT>"
+
+global:
+  namespace: aplicacion
+
+monolito:
+  replicaCount: 2
+  image:
+    pullPolicy: IfNotPresent
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+inventario:
+  replicaCount: 2
+  image:
+    pullPolicy: IfNotPresent
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+pagos:
+  replicaCount: 2
+  image:
+    pullPolicy: IfNotPresent
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1

@@ -17,6 +17,7 @@ service TicketeraService {
   rpc ReservarAsiento(ReservarAsientoRequest) returns (ReservarAsientoResponse);
   rpc CrearOrden(CrearOrdenRequest) returns (CrearOrdenResponse);
   rpc ConsultarOrden(ConsultarOrdenRequest) returns (ConsultarOrdenResponse);
+  rpc ValidarBoleto(ValidarBoletoRequest) returns (ValidarBoletoResponse);
 }
 
 // InventarioInternalService expone las operaciones internas entre Órdenes (Monolito)
@@ -112,6 +113,23 @@ message ConsultarOrdenResponse {
   double total = 7;
   string motivo_rechazo = 8;
   string boleto_qr = 9;
+}
+
+message ValidarBoletoRequest {
+  string qr_payload = 1;
+  string validador_id = 2;
+}
+
+message ValidarBoletoResponse {
+  bool valido = 1;
+  string estado = 2;
+  string boleto_id = 3;
+  string evento_id = 4;
+  string asiento_id = 5;
+  string fila = 6;
+  int32 numero = 7;
+  string usado_en_iso = 8;
+  string mensaje = 9;
 }
 
 // --- Mensajes internos de Inventario ---

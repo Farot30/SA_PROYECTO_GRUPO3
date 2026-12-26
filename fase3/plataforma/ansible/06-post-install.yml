@@ -1,0 +1,56 @@
+---
+- name: Tareas post-instalación (Helm, etiquetas de Ingress y kubeconfig local)
+  hosts: control_plane[0]
+  become: true
+  tasks:
+    - name: Verificar si Helm ya está instalado
+      ansible.builtin.command: which helm
+      register: helm_check
+      changed_when: false
+      failed_when: false
+
+    - name: Instalar Helm 3 en el control-plane
+      ansible.builtin.shell: curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+      when: helm_check.rc != 0
+
+    - name: Esperar a que todos los nodos estén registrados
+      ansible.builtin.command: kubectl get nodes --no-headers
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      register: nodes_list
+      changed_when: false
+
+    - name: Permitir scheduling opcional de cargas en control-plane solo si no hay workers
+      ansible.builtin.command: >
+        kubectl taint nodes {{ inventory_hostname }} node-role.kubernetes.io/control-plane:NoSchedule-
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      when: groups['workers'] | length == 0
+      failed_when: false
+      changed_when: false
+
+    - name: Etiquetar nodo con IP estática pública para Ingress
+      ansible.builtin.command: >
+        kubectl label nodes {{ inventory_hostname }}
+        {{ ingress_node_label_key }}={{ ingress_node_label_value }} --overwrite
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      changed_when: false
+
+    - name: Mostrar estado final de los nodos
+      ansible.builtin.debug:
+        var: nodes_list.stdout_lines
+
+    - name: Descargar admin.conf hacia la máquina local del operador
+      ansible.builtin.fetch:
+        src: /etc/kubernetes/admin.conf
+        dest: "{{ local_kubeconfig_path }}"
+        flat: true
+
+    - name: Apuntar kubeconfig local a la IP pública del control-plane
+      delegate_to: localhost
+      become: false
+      ansible.builtin.replace:
+        path: "{{ local_kubeconfig_path }}"
+        regexp: "https://{{ (control_plane_endpoint | default('') | length > 0) | ternary(control_plane_endpoint, private_ip ~ ':' ~ k8s_api_port) }}"
+        replace: "https://{{ ansible_host }}:{{ k8s_api_port }}"

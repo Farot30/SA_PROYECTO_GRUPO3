@@ -2,6 +2,7 @@ package com.ticketera.pagos.interfaces.grpc;
 
 import com.ticketera.pagos.application.PagosApplicationService;
 import com.ticketera.pagos.config.PagosProperties;
+import com.ticketera.pagos.config.TrazasConfiguracion;
 import com.ticketera.pagos.domain.PagoModels.Pago;
 import com.ticketera.v1.ConsultarPagoRequest;
 import com.ticketera.v1.ConsultarPagoResponse;
@@ -22,6 +23,11 @@ import io.grpc.protobuf.services.ProtoReflectionServiceV1;
 import io.grpc.stub.StreamObserver;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
@@ -41,13 +47,20 @@ public class PagosGrpcServer {
     private final PagosProperties props;
     private final PagosApplicationService pagosService;
     private final MeterRegistry meters;
+    private final TrazasConfiguracion trazas;
     private final HealthStatusManager healthManager = new HealthStatusManager();
     private Server server;
 
-    public PagosGrpcServer(PagosProperties props, PagosApplicationService pagosService, MeterRegistry meters) {
+    public PagosGrpcServer(
+        PagosProperties props,
+        PagosApplicationService pagosService,
+        MeterRegistry meters,
+        TrazasConfiguracion trazas
+    ) {
         this.props = props;
         this.pagosService = pagosService;
         this.meters = meters;
+        this.trazas = trazas;
     }
 
     @PostConstruct
@@ -56,7 +69,7 @@ public class PagosGrpcServer {
         var impl = new PagosGrpcServiceImpl(pagosService);
 
         server = NettyServerBuilder.forPort(props.getGrpcPort())
-            .addService(ServerInterceptors.intercept(impl, new MetricsAndBackpressureInterceptor(meters, backpressure)))
+            .addService(ServerInterceptors.intercept(impl, new MetricsAndBackpressureInterceptor(meters, backpressure, trazas)))
             .addService(healthManager.getHealthService())
             .addService(ProtoReflectionServiceV1.newInstance())
             .build()
@@ -136,10 +149,12 @@ public class PagosGrpcServer {
 
         private final MeterRegistry meters;
         private final Semaphore backpressure;
+        private final TrazasConfiguracion trazas;
 
-        MetricsAndBackpressureInterceptor(MeterRegistry meters, Semaphore backpressure) {
+        MetricsAndBackpressureInterceptor(MeterRegistry meters, Semaphore backpressure, TrazasConfiguracion trazas) {
             this.meters = meters;
             this.backpressure = backpressure;
+            this.trazas = trazas;
         }
 
         @Override
@@ -155,12 +170,23 @@ public class PagosGrpcServer {
             }
 
             String method = call.getMethodDescriptor().getFullMethodName();
+            Context ctxRemoto = trazas.extraerDeMetadataGrpc(headers);
+            Span span = trazas.obtenerTrazador()
+                .spanBuilder(method)
+                .setParent(ctxRemoto)
+                .setSpanKind(SpanKind.SERVER)
+                .setAttribute("rpc.system", "grpc")
+                .setAttribute("rpc.method", method)
+                .startSpan();
             Timer.Sample sample = Timer.start(meters);
 
             ServerCall<ReqT, RespT> wrapped = new ForwardingServerCall.SimpleForwardingServerCall<>(call) {
                 @Override
                 public void close(Status status, Metadata trailers) {
                     try {
+                        if (!status.isOk()) {
+                            span.setStatus(StatusCode.ERROR, status.getCode().name());
+                        }
                         meters.counter("ticketera_grpc_requests_total",
                             "service", "pagos",
                             "method", "/" + method,
@@ -171,12 +197,15 @@ public class PagosGrpcServer {
                             "method", "/" + method
                         ));
                     } finally {
+                        span.end();
                         backpressure.release();
                     }
                     super.close(status, trailers);
                 }
             };
-            return next.startCall(wrapped, headers);
+            try (Scope scope = span.makeCurrent()) {
+                return next.startCall(wrapped, headers);
+            }
         }
     }
 }

@@ -1,0 +1,7 @@
+global:
+  # Output 'artifact_registry_url' de Terraform en fase3/plataforma/terraform
+  registry: "us-central1-docker.pkg.dev/PROJECT_ID/ticketera-f3"
+  imageTag: "latest"       # Jenkins lo sobrescribe con el short SHA del commit
+  namespace: aplicacion
+  # Opcional si el nodo no usa Workload Identity / Service Account de GCP directamente
+  imagePullSecrets: []

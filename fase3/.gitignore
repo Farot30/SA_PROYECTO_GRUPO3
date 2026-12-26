@@ -1,0 +1,64 @@
+definicion/
+
+# Secretos y configuración local
+**/secrets.yaml
+**/secrets.yml
+**/.env
+**/.env.*
+!**/.env.example
+
+# Go: binarios y cobertura
+**/*.exe
+**/*.test
+**/coverage.out
+
+# Rust
+**/target/
+
+# Java / Maven
+**/target/
+**/*.jar
+
+# Imágenes Docker exportadas y outputs locales
+/prometheus.tar
+*.tar
+**/build/
+**/dist/
+
+# IDE y sistema operativo
+**/.idea/
+**/.vscode/
+**/.DS_Store
+**/Thumbs.db
+
+out-render.yaml
+Chart.lock
+**/charts/*.tgz
+
+secret-admin.yaml
+
+# Terraform
+**/.terraform/
+**/.terraform.lock.hcl
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfvars
+!**/*.tfvars.example
+**/backend.hcl
+!**/backend.hcl.example
+**/crash.log
+**/override.tf
+**/override.tf.json
+**/.build/
+
+# Credenciales GCP y llaves SSH
+**/*credentials*.json
+**/sa-key*.json
+**/*.pem
+**/id_rsa*
+**/id_ed25519*
+
+# Inventario generado dinámicamente por Terraform para Ansible
+**/ansible/inventory.ini
+
+

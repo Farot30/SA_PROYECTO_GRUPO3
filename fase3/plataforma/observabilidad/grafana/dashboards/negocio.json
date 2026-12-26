@@ -1,0 +1,49 @@
+{
+  "uid": "ticketera-negocio",
+  "title": "Ticketera - Negocio: ventas y asientos",
+  "schemaVersion": 39,
+  "version": 2,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Asientos vendidos por inventario",
+      "gridPos": {"x": 0, "y": 0, "w": 8, "h": 6},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"expr": "max(ticketera_asientos_vendidos_total{namespace=\"aplicacion\"})", "legendFormat": "vendidos"}
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Asientos disponibles",
+      "gridPos": {"x": 8, "y": 0, "w": 8, "h": 6},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"expr": "max(ticketera_asientos_disponibles{namespace=\"aplicacion\"})", "legendFormat": "disponibles"}
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Ventas confirmadas por minuto",
+      "gridPos": {"x": 0, "y": 6, "w": 16, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"expr": "max(rate(ticketera_asientos_vendidos_total{namespace=\"aplicacion\"}[5m])) * 60", "legendFormat": "asientos/min"}
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Conflictos de concurrencia por minuto",
+      "gridPos": {"x": 0, "y": 14, "w": 16, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"expr": "max(rate(ticketera_reservas_conflicto_total{namespace=\"aplicacion\"}[5m])) * 60", "legendFormat": "conflictos/min"}
+      ]
+    }
+  ]
+}
